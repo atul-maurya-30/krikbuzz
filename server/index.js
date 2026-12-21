@@ -28,7 +28,15 @@ import { computeScoreboard, VALID_BUCKETS } from './cricket.js';
 import { createSlidingRateLimiter } from './rateLimit.js';
 import { moderateChatMessage, answerMatchQuestion } from './ai.js';
 import { attachWebSocketServer, broadcastToMatch, initRedisPubSub } from './wsHub.js';
-import { startSimulator, stopSimulator, stepSimulation, resetCycle } from './simulator.js';
+import {
+  startSimulator,
+  stopSimulator,
+  stepSimulation,
+  resetCycle,
+  isSimulatorRunning,
+  triggerEndInnings,
+  VALID_OUTCOMES
+} from './simulator.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(__dirname, '..', 'client', 'dist');
@@ -118,7 +126,7 @@ export function createApp() {
       const enriched = await Promise.all(
         matches.map(async (m) => {
           const balls = await getCycleBalls(m.id, m.currentCycle);
-          return { ...m, scoreboard: computeScoreboard(balls, m) };
+          return { ...m, simulatorRunning: isSimulatorRunning(m.id), scoreboard: computeScoreboard(balls, m) };
         })
       );
       res.json({ matches: enriched });
@@ -242,6 +250,7 @@ export function createApp() {
         matchId: req.params.id,
         userId: req.user.id,
         userName: req.user.name,
+        userRole: req.user.role,
         text: cleanText
       });
       broadcastToMatch(req.params.id, { type: 'chat', message });
@@ -295,17 +304,25 @@ export function createApp() {
       const action = req.body?.action || 'step';
       if (action === 'start') {
         startSimulator(req.params.id, config.simulatorIntervalMs);
-        return res.json({ status: 'started', matchId: req.params.id });
+        return res.json({ status: 'started', matchId: req.params.id, simulatorRunning: true });
       }
       if (action === 'stop') {
         stopSimulator(req.params.id);
-        return res.json({ status: 'stopped', matchId: req.params.id });
+        return res.json({ status: 'stopped', matchId: req.params.id, simulatorRunning: false });
       }
       if (action === 'reset') {
         const cycle = await resetCycle(req.params.id);
         return res.json({ status: 'reset', matchId: req.params.id, cycle });
       }
-      const ball = await stepSimulation(req.params.id);
+      if (action === 'end_innings') {
+        const result = await triggerEndInnings(req.params.id);
+        return res.json({ status: 'innings_ended', matchId: req.params.id, ...result });
+      }
+      const outcome = req.body?.outcome;
+      if (outcome !== undefined && outcome !== null && !VALID_OUTCOMES.includes(String(outcome))) {
+        return res.status(400).json({ error: `Invalid outcome. Allowed: ${VALID_OUTCOMES.join(', ')}` });
+      }
+      const ball = await stepSimulation(req.params.id, outcome !== undefined && outcome !== null ? String(outcome) : null);
       res.json({ status: 'stepped', ball });
     } catch (err) {
       return serverError(res, err);

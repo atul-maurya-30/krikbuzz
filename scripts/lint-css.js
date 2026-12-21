@@ -12,7 +12,7 @@ for (const file of files) {
   const content = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 
   // 1. Every CSS custom property definition must start with --kb-
-  for (const match of content.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
+  for (const match of content.matchAll(/(?:^|[;{\s])(--[a-zA-Z0-9_-]+)\s*:/g)) {
     if (!match[1].startsWith('--kb-')) {
       errors.push(`${file}: unprefixed CSS variable "${match[1]}"`);
     }

@@ -1,11 +1,38 @@
-import React, { useState } from 'react';
-import { Send } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, MessageSquare, Send } from 'lucide-react';
 import { kbFetch } from '../api/kbClient.js';
 
-export function KbFanChat({ matchId, messages, loading, token, onNeedAuth, onAuthExpired }) {
+function formatTime(iso) {
+  if (!iso) return 'Just now';
+  const diffSec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diffSec < 60) return 'Just now';
+  return `${Math.floor(diffSec / 60)}m ago`;
+}
+
+export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth, onAuthExpired }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const endRef = useRef(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [messages.length]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setInterval(() => {
+      setCooldown((prev) => {
+        if (prev <= 1) {
+          setError('');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [cooldown]);
 
   async function send(e) {
     e.preventDefault();
@@ -14,13 +41,14 @@ export function KbFanChat({ matchId, messages, loading, token, onNeedAuth, onAut
       onNeedAuth();
       return;
     }
-    if (!text.trim()) return;
+    const clean = text.trim();
+    if (!clean) return;
     setSending(true);
     try {
       await kbFetch(`/api/matches/${matchId}/chat`, {
         method: 'POST',
         token,
-        body: { text: text.trim() }
+        body: { text: clean }
       });
       setText('');
     } catch (err) {
@@ -28,6 +56,7 @@ export function KbFanChat({ matchId, messages, loading, token, onNeedAuth, onAut
         onAuthExpired?.();
         return;
       }
+      if (err.status === 429) setCooldown(10);
       setError(err.message);
     } finally {
       setSending(false);
@@ -35,34 +64,68 @@ export function KbFanChat({ matchId, messages, loading, token, onNeedAuth, onAut
   }
 
   return (
-    <section className="kb-card" aria-label="Fan Chat">
-      {error && <div className="kb-alert kb-alert--error" role="alert">{error}</div>}
-      <div className="kb-chat__log" role="log" aria-live="polite">
-        {loading ? (
-          <div className="kb-muted">Loading chat messages...</div>
-        ) : messages.length === 0 ? (
-          <div className="kb-muted">No messages yet. Cheer for your team!</div>
-        ) : (
-          messages.map((m) => (
-            <div key={m.id} className="kb-chat__msg">
-              <span className="kb-chat__author">{m.userName}: </span>
-              <span>{m.text}</span>
-            </div>
-          ))
-        )}
+    <section className="kb-card kb-panel" aria-label="Live Fan Chat">
+      <div className="kb-card__header">
+        <span className="kb-card__eyebrow">
+          <MessageSquare size={14} color="#009270" aria-hidden="true" />
+          Live Fan Chat
+        </span>
+        <span className="kb-muted kb-mono">5 msgs / 10s · AI Moderated</span>
       </div>
-      <form className="kb-row" onSubmit={send}>
+
+      <div className="kb-panel__scroll" role="log" aria-live="polite">
+        {loading ? (
+          <div className="kb-empty">Loading chat messages...</div>
+        ) : messages.length === 0 ? (
+          <div className="kb-empty">No messages yet. Cheer for your team!</div>
+        ) : (
+          messages.map((m) => {
+            const isAdmin = m.userRole === 'admin';
+            const isMe = user?.id && m.userId === user.id;
+            const authorClass = isAdmin
+              ? 'kb-chat__author kb-chat__author--admin'
+              : isMe
+              ? 'kb-chat__author kb-chat__author--me'
+              : 'kb-chat__author';
+
+            return (
+              <div key={m.id}>
+                <div className="kb-chat__meta">
+                  <span className={authorClass}>{m.userName}</span>
+                  {isAdmin && <span className="kb-chat__admin-tag">Admin</span>}
+                  <span className="kb-chat__time">{formatTime(m.createdAt)}</span>
+                </div>
+                <p className="kb-chat__bubble">{m.text}</p>
+              </div>
+            );
+          })
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {error && (
+        <div className="kb-banner kb-banner--red" style={{ margin: '0 12px 8px' }} role="alert">
+          <span className="kb-banner__body">
+            <AlertTriangle size={14} aria-hidden="true" />
+            <span>{error}</span>
+          </span>
+        </div>
+      )}
+
+      <form className="kb-panel__form" onSubmit={send}>
         <input
           className="kb-input"
-          placeholder={token ? 'Say something nice... (5 msgs / 10s)' : 'Sign in to join fan chat...'}
+          type="text"
           autoComplete="off"
           maxLength={500}
+          disabled={cooldown > 0}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          placeholder={token ? 'Say something nice... (try an insult to test 422)' : 'Sign in to join fan chat...'}
           aria-label="Chat message"
         />
-        <button type="submit" className="kb-btn" disabled={sending} aria-label="Send chat message">
-          <Send size={15} aria-hidden="true" />
+        <button type="submit" className="kb-btn-primary" disabled={sending || cooldown > 0} aria-label="Send chat message">
+          {cooldown > 0 ? `${cooldown}s` : <Send size={16} aria-hidden="true" />}
         </button>
       </form>
     </section>

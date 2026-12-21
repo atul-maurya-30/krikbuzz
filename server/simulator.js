@@ -42,7 +42,21 @@ function withMatchLock(matchId, fn) {
   return next;
 }
 
-function pickOutcome() {
+export const VALID_OUTCOMES = ['0', '1', '2', '4', '6', 'W', 'WD', 'NB'];
+
+function resolveOutcome(forcedOutcome) {
+  if (forcedOutcome === 'W') {
+    return { runs: 0, extras: 0, extraType: null, isLegal: true, isWicket: true, wicketType: WICKET_TYPES[Math.floor(Math.random() * WICKET_TYPES.length)] };
+  }
+  if (forcedOutcome === 'WD') {
+    return { runs: 0, extras: 1, extraType: 'wide', isLegal: false, isWicket: false };
+  }
+  if (forcedOutcome === 'NB') {
+    return { runs: 1, extras: 1, extraType: 'noball', isLegal: false, isWicket: false };
+  }
+  if (forcedOutcome !== null && forcedOutcome !== undefined) {
+    return { runs: Number(forcedOutcome), extras: 0, extraType: null, isLegal: true, isWicket: false };
+  }
   const r = Math.random();
   if (r < 0.25) return { runs: 0, extras: 0, extraType: null, isLegal: true, isWicket: false };
   if (r < 0.55) return { runs: 1, extras: 0, extraType: null, isLegal: true, isWicket: false };
@@ -55,6 +69,29 @@ function pickOutcome() {
     runs: 0, extras: 0, extraType: null, isLegal: true, isWicket: true,
     wicketType: WICKET_TYPES[Math.floor(Math.random() * WICKET_TYPES.length)]
   };
+}
+
+function deriveNextStriker(inningsBalls, batsmenPool) {
+  let striker = batsmenPool[0];
+  let nonStriker = batsmenPool[1];
+  let nextIdx = 2;
+  let legalCount = 0;
+
+  for (const b of inningsBalls) {
+    if (b.isWicket) {
+      striker = batsmenPool[Math.min(nextIdx, batsmenPool.length - 1)];
+      nextIdx += 1;
+    } else if (b.isLegal !== false && (b.runs % 2 === 1)) {
+      [striker, nonStriker] = [nonStriker, striker];
+    }
+    if (b.isLegal !== false) {
+      legalCount += 1;
+      if (legalCount % 6 === 0) {
+        [striker, nonStriker] = [nonStriker, striker];
+      }
+    }
+  }
+  return striker;
 }
 
 async function scoreCompletedOver(matchId, cycle, innings, over, cycleBalls) {
@@ -85,7 +122,54 @@ export function resetCycle(matchId = 'demo') {
   return withMatchLock(matchId, () => advanceAndPrune(matchId));
 }
 
-export function stepSimulation(matchId = 'demo') {
+export function isSimulatorRunning(matchId = 'demo') {
+  return timers.has(matchId);
+}
+
+export function triggerEndInnings(matchId = 'demo') {
+  return withMatchLock(matchId, async () => {
+    const match = await getMatchById(matchId);
+    if (!match) return null;
+    const cycle = match.currentCycle;
+    const balls = await getCycleBalls(matchId, cycle);
+    const sb = computeScoreboard(balls, match);
+    const currentInn = sb.inningsList.find((i) => i.innings === sb.currentInnings);
+
+    if (currentInn) {
+      generateInningsSummary(sb.currentInnings, currentInn, sb.topBatsmen, sb.topBowlers)
+        .then(async (summary) => {
+          await saveInningsSummary(matchId, cycle, sb.currentInnings, summary);
+          broadcastToMatch(matchId, { type: 'summary', cycle, innings: sb.currentInnings, summary });
+        })
+        .catch(() => {});
+    }
+
+    if (sb.currentInnings === 1) {
+      // Immediately start Innings 2 with first ball so UI transitions cleanly
+      const bowler = TEAM_A_BOWLERS[0];
+      const batsman = TEAM_B_BATSMEN[0];
+      const savedBall = await insertBallAtomic({
+        matchId, cycle, innings: 2, over: 1, ballInOver: 1,
+        ...resolveOutcome('0'), batsman, bowler, commentary: ''
+      });
+      if (savedBall) {
+        broadcastToMatch(matchId, { type: 'ball', ...savedBall });
+        generateBallCommentary(savedBall)
+          .then(async (commentary) => {
+            await updateBallCommentary(matchId, savedBall.seq, commentary);
+            broadcastToMatch(matchId, { type: 'commentary', seq: savedBall.seq, commentary });
+          })
+          .catch(() => {});
+      }
+      return { endedInnings: 1, nextInnings: 2 };
+    }
+
+    const newCycle = await advanceAndPrune(matchId);
+    return { endedInnings: 2, newCycle };
+  });
+}
+
+export function stepSimulation(matchId = 'demo', forcedOutcome = null) {
   return withMatchLock(matchId, async () => {
     const match = await getMatchById(matchId);
     if (!match) return null;
@@ -118,9 +202,10 @@ export function stepSimulation(matchId = 'demo') {
 
     const batsmenPool = innings === 1 ? TEAM_A_BATSMEN : TEAM_B_BATSMEN;
     const bowlersPool = innings === 1 ? TEAM_B_BOWLERS : TEAM_A_BOWLERS;
-    const batsman = batsmenPool[Math.min(innStat.wickets, batsmenPool.length - 1)];
+    const inningsBalls = balls.filter((b) => Number(b.innings || 1) === innings);
+    const batsman = deriveNextStriker(inningsBalls, batsmenPool);
     const bowler = bowlersPool[(over - 1) % bowlersPool.length];
-    const outcome = pickOutcome();
+    const outcome = resolveOutcome(forcedOutcome);
 
     const savedBall = await insertBallAtomic({
       matchId, cycle, innings, over, ballInOver, ...outcome, batsman, bowler, commentary: ''

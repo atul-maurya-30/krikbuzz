@@ -104,16 +104,26 @@ test('Auth validation, fan role enforcement, and /simulate 401/403/200', async (
   const adminSim = await fetch(`${baseUrl}/api/matches/demo/simulate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminData.token}` },
-    body: JSON.stringify({ action: 'step' })
+    body: JSON.stringify({ action: 'step', outcome: '4' })
   });
   assert.equal(adminSim.status, 200);
   const simData = await adminSim.json();
   assert.ok(simData.ball.seq >= 1);
+  assert.equal(simData.ball.runs, 4);
+
+  const badOutcome = await fetch(`${baseUrl}/api/matches/demo/simulate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminData.token}` },
+    body: JSON.stringify({ action: 'step', outcome: 'INVALID' })
+  });
+  assert.equal(badOutcome.status, 400);
 });
 
 test('Matches, balls replay endpoint, Ask length cap, and unknown WS matchId closes 4404', async () => {
   const mData = await (await fetch(`${baseUrl}/api/matches`)).json();
-  assert.ok(mData.matches.some((m) => m.id === 'demo'));
+  const demo = mData.matches.find((m) => m.id === 'demo');
+  assert.ok(demo);
+  assert.equal(typeof demo.simulatorRunning, 'boolean');
 
   const bData = await (await fetch(`${baseUrl}/api/matches/demo/balls?since=0`)).json();
   assert.ok(Array.isArray(bData.balls) && bData.balls.length >= 1);
@@ -175,6 +185,9 @@ test('Predictions: over > oversPerInnings 400, locked 409, valid 201, duplicate 
     body: JSON.stringify({ innings: 1, over: 3, bucket: '11+' })
   });
   assert.equal(dup.status, 409);
+
+  const lbRes = await (await fetch(`${baseUrl}/api/matches/demo/leaderboard`)).json();
+  assert.ok(Array.isArray(lbRes.leaderboard));
 
   // Concurrent stepSimulation + resetCycle must serialize cleanly and keep seq monotonic
   const beforeBalls = await (await fetch(`${baseUrl}/api/matches/demo/balls?since=0`)).json();
@@ -240,6 +253,8 @@ test('Fan chat: 400 validation does not consume rate limit; 422 abuse & 429 rate
       body: JSON.stringify({ text: `Nice shot India ${i}!` })
     });
     assert.equal(r.status, 201);
+    const body = await r.json();
+    assert.equal(body.message.userRole, 'fan');
   }
   const rateLimited = await fetch(`${baseUrl}/api/matches/demo/chat`, {
     method: 'POST',

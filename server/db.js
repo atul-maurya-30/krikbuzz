@@ -140,6 +140,7 @@ export async function initDb() {
         match_id TEXT NOT NULL,
         user_id TEXT NOT NULL,
         user_name TEXT NOT NULL,
+        user_role TEXT NOT NULL DEFAULT 'fan',
         text TEXT NOT NULL,
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
@@ -503,6 +504,7 @@ export async function getLeaderboard(matchId) {
         $group: {
           _id: { userId: '$user_id', name: '$user_name' },
           points: { $sum: { $ifNull: ['$points', 0] } },
+          exactHits: { $sum: { $cond: [{ $eq: ['$points', 10] }, 1, 0] } },
           scoredCount: { $sum: { $cond: ['$scored', 1, 0] } },
           totalPredictions: { $sum: 1 }
         }
@@ -513,39 +515,41 @@ export async function getLeaderboard(matchId) {
           userId: '$_id.userId',
           name: '$_id.name',
           points: 1,
+          exactHits: 1,
           scoredCount: 1,
           totalPredictions: 1
         }
       },
-      { $sort: { points: -1, scoredCount: -1 } }
+      { $sort: { points: -1, exactHits: -1, scoredCount: -1 } }
     ]).toArray();
   }
   return sqlite.prepare(
     `SELECT user_id AS userId, user_name AS name,
             COALESCE(SUM(points), 0) AS points,
+            SUM(CASE WHEN points = 10 THEN 1 ELSE 0 END) AS exactHits,
             SUM(CASE WHEN scored = 1 THEN 1 ELSE 0 END) AS scoredCount,
             COUNT(*) AS totalPredictions
      FROM predictions
      WHERE match_id = ?
      GROUP BY user_id, user_name
-     ORDER BY points DESC, scoredCount DESC`
+     ORDER BY points DESC, exactHits DESC, scoredCount DESC`
   ).all(matchId);
 }
 
-export async function insertChatMessage({ matchId, userId, userName, text }) {
+export async function insertChatMessage({ matchId, userId, userName, userRole = 'fan', text }) {
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
   if (useMongo) {
     await db.collection('chat_messages').insertOne({
-      id, match_id: matchId, user_id: userId, user_name: userName, text, created_at: createdAt
+      id, match_id: matchId, user_id: userId, user_name: userName, user_role: userRole, text, created_at: createdAt
     });
-    return { id, matchId, userId, userName, text, createdAt };
+    return { id, matchId, userId, userName, userRole, text, createdAt };
   }
   sqlite.prepare(
-    `INSERT INTO chat_messages (id, match_id, user_id, user_name, text, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(id, matchId, userId, userName, text, createdAt);
-  return { id, matchId, userId, userName, text, createdAt };
+    `INSERT INTO chat_messages (id, match_id, user_id, user_name, user_role, text, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, matchId, userId, userName, userRole, text, createdAt);
+  return { id, matchId, userId, userName, userRole, text, createdAt };
 }
 
 export async function getRecentChat(matchId, limit = 50) {
@@ -557,11 +561,11 @@ export async function getRecentChat(matchId, limit = 50) {
       .toArray();
     return docs.reverse().map((m) => ({
       id: m.id, matchId: m.match_id, userId: m.user_id,
-      userName: m.user_name, text: m.text, createdAt: m.created_at
+      userName: m.user_name, userRole: m.user_role || 'fan', text: m.text, createdAt: m.created_at
     }));
   }
   return sqlite.prepare(
-    `SELECT id, match_id AS matchId, user_id AS userId, user_name AS userName, text, created_at AS createdAt
+    `SELECT id, match_id AS matchId, user_id AS userId, user_name AS userName, user_role AS userRole, text, created_at AS createdAt
      FROM chat_messages WHERE match_id = ? ORDER BY created_at DESC LIMIT ?`
   ).all(matchId, limit).reverse();
 }

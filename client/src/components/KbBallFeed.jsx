@@ -1,50 +1,78 @@
 import React from 'react';
+import { Radio, Sparkles } from 'lucide-react';
+import { KbBallBadge } from './KbBallBadge.jsx';
 
-export function KbBallFeed({ balls, summaries }) {
-  const recent = [...balls].reverse().slice(0, 30);
+function splitBullets(summary) {
+  return String(summary || '')
+    .split('\n')
+    .map((line) => line.replace(/^[•\-*]\s*/, '').trim())
+    .filter(Boolean);
+}
+
+export function KbBallFeed({ balls, summaries, latestSeq }) {
+  const recent = [...balls].reverse().slice(0, 40);
 
   return (
-    <>
-      {summaries.map((s) => (
-        <div key={s.innings} className="kb-summary" role="region" aria-label={`Innings ${s.innings} AI Summary`}>
-          <strong>Innings {s.innings} AI Highlights</strong>
-          <div>{s.summary}</div>
+    <section className="kb-section" aria-label="Ball-by-Ball Commentary">
+      {summaries.map((s) => {
+        const bullets = splitBullets(s.summary);
+        return (
+          <div key={s.innings} className="kb-summary" role="region" aria-label={`Innings ${s.innings} AI Summary`}>
+            <div className="kb-summary__head">
+              <h2 className="kb-summary__title">
+                <Sparkles size={15} aria-hidden="true" />
+                AI Innings {s.innings} Summary
+              </h2>
+            </div>
+            <ul className="kb-summary__list">
+              {bullets.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+
+      <div className="kb-card">
+        <div className="kb-card__header">
+          <span className="kb-card__eyebrow">
+            <Radio size={14} color="#009270" aria-hidden="true" />
+            Live Ball-by-Ball Commentary
+          </span>
+          <span className="kb-muted kb-mono kb-tabular">Latest seq #{latestSeq}</span>
         </div>
-      ))}
-      <section className="kb-card" aria-label="Ball by Ball Commentary">
+
         {recent.length === 0 ? (
-          <div className="kb-muted">Waiting for first delivery...</div>
+          <div className="kb-empty">Waiting for first delivery...</div>
         ) : (
           recent.map((b) => {
-            const pillClass = b.isWicket
-              ? 'kb-feed__pill kb-feed__pill--wicket'
-              : b.runs === 6
-              ? 'kb-feed__pill kb-feed__pill--six'
-              : b.runs === 4
-              ? 'kb-feed__pill kb-feed__pill--four'
-              : 'kb-feed__pill';
-            const label = b.isWicket ? 'W' : b.extraType === 'wide' ? 'Wd' : b.extraType === 'noball' ? 'Nb' : b.runs;
+            const overLabel =
+              b.isLegal === false
+                ? `${b.over - 1} (${b.extraType === 'wide' ? 'Wd' : 'Nb'})`
+                : `${b.over - 1}.${b.ballInOver}`;
 
             return (
               <article key={b.seq} className="kb-feed__item">
-                <div className={pillClass} aria-label={`Delivery result ${label}`}>{label}</div>
-                <div className="kb-feed__body">
-                  <div className="kb-feed__title">
-                    {b.isLegal === false
-                      ? `Over ${b.over - 1} (${b.extraType || 'extra'})`
-                      : `Over ${b.over - 1}.${b.ballInOver}`}{' '}
-                    · {b.bowler} to {b.batsman}{' '}
-                    <span className="kb-muted">#{b.seq}</span>
-                  </div>
-                  <div className="kb-feed__commentary">
-                    {b.commentary || 'Generating AI commentary...'}
-                  </div>
+                <div className="kb-feed__over-col">
+                  <span className="kb-feed__over">{overLabel}</span>
+                  <span className="kb-feed__seq">#{b.seq}</span>
+                </div>
+                <KbBallBadge runs={b.runs} isWicket={b.isWicket} extraType={b.extraType} />
+                <div className="kb-feed__text-col">
+                  {b.commentary ? (
+                    <p className="kb-feed__text">{b.commentary}</p>
+                  ) : (
+                    <div className="kb-feed__pending">
+                      <Sparkles size={13} aria-hidden="true" />
+                      <span>Generating AI commentary...</span>
+                    </div>
+                  )}
                 </div>
               </article>
             );
           })
         )}
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
