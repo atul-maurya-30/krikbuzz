@@ -27,7 +27,7 @@ flowchart TB
 - **`matches`**: `id` (`demo`), `title`, `team_a`, `team_b`, `overs_per_innings`, `status`, `current_cycle`, `last_seq`.
 - **`balls`**: `id`, `match_id`, `cycle`, `seq` (`UNIQUE(match_id, seq)`), `innings`, `over_num`, `ball_in_over`, `runs`, `extras`, `extra_type`, `is_legal`, `is_wicket`, `wicket_type`, `batsman`, `bowler`, `commentary`.
 - **`predictions`**: `id`, `match_id`, `cycle`, `user_id`, `user_name`, `innings`, `over_num`, `bucket`, `points`, `scored` (`UNIQUE(match_id, cycle, user_id, innings, over_num)`).
-- **`chat_messages`**: `id`, `match_id`, `user_id`, `user_name`, `text`, `created_at`.
+- **`chat_messages`**: `id`, `match_id`, `user_id`, `user_name`, `user_role`, `text`, `created_at`.
 - **`innings_summaries`**: `id`, `match_id`, `cycle`, `innings`, `summary` (`UNIQUE(match_id, cycle, innings)`).
 
 ## Key Engineering Trade-Offs & Walkthrough Answers

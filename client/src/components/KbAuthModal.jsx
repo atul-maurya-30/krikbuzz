@@ -34,13 +34,13 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
     }
   }
 
-  async function quickLogin(demoEmail, demoPass) {
+  async function continueAsGuest() {
     setError('');
     setBusy(true);
     try {
       const data = await kbFetch('/api/auth/login', {
         method: 'POST',
-        body: { email: demoEmail, password: demoPass }
+        body: { email: 'fan@krikbuzz.live', password: 'Fan@123' }
       });
       onAuthSuccess(data.token, data.user);
     } catch (err) {
@@ -88,14 +88,9 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
             </button>
           </div>
 
-          <div className="kb-demo-logins">
-            <button type="button" className="kb-btn-outline" disabled={busy} onClick={() => quickLogin('fan@krikbuzz.live', 'Fan@123')}>
-              Guest Fan
-            </button>
-            <button type="button" className="kb-btn-outline" disabled={busy} onClick={() => quickLogin('admin@krikbuzz.live', 'Admin@123')}>
-              Guest Admin
-            </button>
-          </div>
+          <button type="button" className="kb-btn-outline" disabled={busy} onClick={continueAsGuest}>
+            Continue as Guest
+          </button>
 
           {error && <div className="kb-banner kb-banner--red" role="alert">{error}</div>}
 

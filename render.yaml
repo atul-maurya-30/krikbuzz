@@ -17,6 +17,12 @@ services:
         value: "2500"
       - key: ENABLE_SIMULATOR
         value: "true"
+      - key: BALL_RETENTION_CYCLES
+        value: "3"
+      - key: MAX_REPLAY_BALLS
+        value: "300"
+      - key: ALLOWED_ORIGINS
+        sync: false
       - key: MONGODB_URI
         sync: false
       - key: MONGODB_DB_NAME
@@ -27,6 +33,16 @@ services:
         sync: false
       - key: GROQ_MODEL
         value: qwen/qwen3.8-27b
+      - key: GROQ_COMMENTARY_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_MODERATION_MODEL
+        value: openai/gpt-oss-safeguard-20b
+      - key: GROQ_SUMMARY_MODEL
+        value: openai/gpt-oss-120b
+      - key: COMMENTARY_LLM_MODE
+        value: events
+      - key: COMMENTARY_DAILY_CAP
+        value: "40"
       - key: NVIDIA_API_KEY
         sync: false
       - key: GEMINI_API_KEY

@@ -220,6 +220,8 @@ export function createApp() {
 
   app.get('/api/matches/:id/chat', async (req, res) => {
     try {
+      const match = await getMatchById(req.params.id);
+      if (!match) return res.status(404).json({ error: 'Match not found' });
       res.json({ messages: await getRecentChat(req.params.id, 50) });
     } catch (err) {
       return serverError(res, err);

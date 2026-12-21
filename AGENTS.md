@@ -7,6 +7,12 @@
 - Deadline: **Sun 27 Dec, 11:59 PM IST**. Live link must stay online until **31 Jan**.
 - Scoring: **50% Live Project + 50% 20-min AI Walkthrough** (100 core points + up to 30 bonus).
 
+## 1a. Mandatory Pre-Edit Problem-Statement Gate
+Before adding, keeping, or changing any feature, UI control, endpoint, env var, or dependency:
+1. Map the change to an exact requirement in `krikbuzz-live-problem-statement.md` (**Contract**, **M1–M7**, **G1–G2**, **Bonus**, or **Walkthrough / Submission**).
+2. If it does **not** serve one of those items (or directly fix a bug, security flaw, or performance bottleneck affecting them), **do not add it** — ask first or delete it.
+3. Before calling any milestone done, check the **Pre-Submission & Live-Link Gate**: exact contract intact, zero leaked secrets in repo/history, honest feature status in `README.md`, and a clear walkthrough explanation for every changed file.
+
 ## 2. Tech Stack & Simplicity Budget
 - **Runtime:** Node.js (ESM), Express, `ws`.
 - **Frontend:** React + Vite (Vite is strictly dev/build tooling; `client/dist` is served statically by Express in production — zero Vite runs in prod).

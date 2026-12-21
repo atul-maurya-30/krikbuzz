@@ -1062,14 +1062,8 @@ select:focus-visible {
   color: var(--kb-white);
 }
 
-.kb-demo-logins {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
 .kb-btn-outline {
-  min-height: 38px;
+  min-height: var(--kb-touch-min);
   padding: 6px 10px;
   border-radius: var(--kb-radius-sm);
   border: 1px solid var(--kb-border-strong);

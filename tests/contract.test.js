@@ -152,7 +152,7 @@ test('Matches, balls replay endpoint, Ask length cap, and unknown WS matchId clo
 });
 
 test('Predictions: over > oversPerInnings 400, locked 409, valid 201, duplicate 409, cycle reset race-safe & monotonic', async () => {
-  const { token: fanToken } = await (await fetch(`${baseUrl}/api/auth/login`, {
+  const { token: fanToken, user: fanUser } = await (await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'fan@krikbuzz.live', password: 'Fan@123' })
@@ -189,6 +189,26 @@ test('Predictions: over > oversPerInnings 400, locked 409, valid 201, duplicate 
   const lbRes = await (await fetch(`${baseUrl}/api/matches/demo/leaderboard`)).json();
   assert.ok(Array.isArray(lbRes.leaderboard));
 
+  // Finish Over 1 (5 left), Over 2 (6), and Over 3 (6) with 1-run legal balls -> Over 3 = 6 runs ("6-10") => +10 pts
+  const { token: adminToken } = await (await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@krikbuzz.live', password: 'Admin@123' })
+  })).json();
+  for (let i = 0; i < 17; i++) {
+    const stepRes = await fetch(`${baseUrl}/api/matches/demo/simulate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ action: 'step', outcome: '1' })
+    });
+    assert.equal(stepRes.status, 200);
+  }
+  const scoredLb = await (await fetch(`${baseUrl}/api/matches/demo/leaderboard`)).json();
+  const fanRow = scoredLb.leaderboard.find((row) => row.userId === fanUser.id);
+  assert.ok(fanRow, 'Predicted fan should appear on leaderboard');
+  assert.equal(fanRow.points, 10);
+  assert.equal(fanRow.exactHits, 1);
+
   // Concurrent stepSimulation + resetCycle must serialize cleanly and keep seq monotonic
   const beforeBalls = await (await fetch(`${baseUrl}/api/matches/demo/balls?since=0`)).json();
   const lastSeqBefore = beforeBalls.balls[beforeBalls.balls.length - 1].seq;
@@ -207,6 +227,9 @@ test('Predictions: over > oversPerInnings 400, locked 409, valid 201, duplicate 
 
 test('Fan chat: 400 validation does not consume rate limit; 422 abuse & 429 rate limit work', async () => {
   resetRateLimits();
+  const missingChat = await fetch(`${baseUrl}/api/matches/missing-match/chat`);
+  assert.equal(missingChat.status, 404);
+
   const email = `chat_${Date.now()}@test.com`;
   const { token } = await (await fetch(`${baseUrl}/api/auth/signup`, {
     method: 'POST',

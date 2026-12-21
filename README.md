@@ -67,6 +67,11 @@ npm test              # Runs cricket, replay-race, and contract tests
 npm run test:load     # Runs 50-client <1s WS check against ws://localhost:3000
 ```
 
+## 3-Line Submission Summary (Draft)
+Krikbuzz Live is a mobile-first real-time cricket match centre with live scoreboard, ball-by-ball commentary, over predictions, leaderboard, moderated fan chat, and grounded Ask the Match Q&A.
+Built with Node.js, Express, ws, React 19, MongoDB Atlas (node:sqlite local fallback), optional Redis Pub/Sub, Groq task pools with Gemini failover, and a PWA service worker.
+Next, I would add a Redis Sorted Set replay cache, Redis sliding-window rate limiting, background VAPID wicket push, and multi-instance load testing for 100k concurrent fans.
+
 ## Author
 Created by **Atul** for **India AI Open · Round 2** (Full Stack Developer · Build, Dec 2026). Licensed under the [MIT License](LICENSE).
 
