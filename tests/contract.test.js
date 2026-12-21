@@ -20,7 +20,6 @@ test.before(async () => {
   process.env.MONGODB_URI = '';
   process.env.SQLITE_PATH = tempDbPath;
   process.env.GROQ_API_KEY = '';
-  process.env.NVIDIA_API_KEY = '';
   process.env.GEMINI_API_KEY = '';
   process.env.REDIS_URL = '';
   process.env.NODE_ENV = 'test';

@@ -44,7 +44,6 @@ npm start
 - `GROQ_API_KEY` / `GROQ_MODEL`: Primary LLM (`qwen/qwen3.8-27b` for Ask the Match)
 - `GROQ_COMMENTARY_MODEL` / `GROQ_MODERATION_MODEL` / `GROQ_SUMMARY_MODEL`: Dedicated Groq model pools (`openai/gpt-oss-20b`, `openai/gpt-oss-safeguard-20b`, `openai/gpt-oss-120b`) protecting free-tier 100 RPD limits
 - `COMMENTARY_LLM_MODE` / `COMMENTARY_DAILY_CAP`: Defaults to `events` / `40` (uses LLM on boundaries/wickets/no-balls up to 40/day; deterministic ball-only templates for other balls so Ask & Moderation never hit 429)
-- `NVIDIA_API_KEY` / `NVIDIA_MODEL` / `NVIDIA_FAST_MODEL`: Optional NVIDIA NIM (Nemotron Ultra) secondary provider
 - `GEMINI_API_KEY` / `GEMINI_MODEL`: Backup LLM failover (`gemini-3.5-flash-lite`)
 
 ## Feature Status

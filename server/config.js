@@ -34,12 +34,6 @@ export const config = {
   },
   commentaryLlmMode: process.env.COMMENTARY_LLM_MODE || 'events',
   commentaryDailyCap: Math.max(0, Number(process.env.COMMENTARY_DAILY_CAP ?? 40)),
-  nvidia: {
-    apiKey: process.env.NVIDIA_API_KEY || '',
-    baseUrl: (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/$/, ''),
-    model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
-    fastModel: process.env.NVIDIA_FAST_MODEL || ''
-  },
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
     model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'

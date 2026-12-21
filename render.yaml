@@ -43,8 +43,6 @@ services:
         value: events
       - key: COMMENTARY_DAILY_CAP
         value: "40"
-      - key: NVIDIA_API_KEY
-        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL

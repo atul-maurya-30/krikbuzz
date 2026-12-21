@@ -10,7 +10,7 @@ flowchart TB
     SIM["Ball Simulator (demo: 2.5s / 5 overs)\nAtomic last_seq + current_cycle"]
     DB[("MongoDB Atlas (prod)\nSQLite node:sqlite (localhost)")]
     REDIS[("Redis Pub/Sub (G1)")]
-    LLM["AI Layer (Groq task pools -> NVIDIA NIM -> Gemini 3.5 Flash-Lite)\nTimeouts + <think> Strip + Grounded Fallbacks"]
+    LLM["AI Layer (Groq task pools -> Gemini 3.5 Flash-Lite)\nTimeouts + <think> Strip + Grounded Fallbacks"]
 
     Client <-->|HTTPS Bearer JWT| API
     Client <-->|WSS| WS

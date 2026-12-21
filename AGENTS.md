@@ -18,7 +18,7 @@ Before adding, keeping, or changing any feature, UI control, endpoint, env var, 
 - **Frontend:** React + Vite (Vite is strictly dev/build tooling; `client/dist` is served statically by Express in production — zero Vite runs in prod).
 - **Database:** MongoDB Atlas (`mongodb` official driver via `MONGODB_URI`, M0 free tier stays online past 31 Jan) + built-in `node:sqlite` (`krikbuzz.db`) zero-config fallback on `localhost` when `MONGODB_URI` is empty or placeholder.
 - **Scaling (G1):** Redis Pub/Sub (`redis`) across 2+ WS instances (graceful single-instance fallback when `REDIS_URL` is omitted).
-- **AI:** Groq (`qwen/qwen3.8-27b` default via `GROQ_API_KEY`), plus optional NVIDIA NIM (`NVIDIA_API_KEY` / Nemotron Ultra) and Gemini (`GEMINI_API_KEY`), with grounded deterministic fallbacks.
+- **AI:** Groq (`qwen/qwen3.8-27b` default via `GROQ_API_KEY`) with dedicated task model pools, plus Gemini (`GEMINI_API_KEY`) failover and grounded deterministic fallbacks.
 - **Walkthrough Readability:** Keep modules focused (`< ~250` lines each), no unnecessary abstractions or frameworks. Every line must be easy to explain in a 20-minute AI walkthrough.
 - **Stack-Native Simplicity (Anti-Overcoding Rule):** Use each tool in the stack for what it was designed to do instead of writing unbounded boilerplate or layered workarounds to solve one problem:
   - Prefer the smallest idiomatic solution in Node.js (non-blocking I/O, single `JSON.stringify` per broadcast), Express (middleware/validation at route boundary), `ws` (native ping/pong + `close` cleanup), MongoDB (`$inc`, unique indexes, targeted queries), and React 19 (minimal `useState`, no side effects inside `useMemo`, no redundant `useRef` mirrors or extra coordination booleans).
