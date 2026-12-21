@@ -9,7 +9,7 @@ function splitBullets(summary) {
     .filter(Boolean);
 }
 
-export function KbBallFeed({ balls, summaries, latestSeq }) {
+export function KbBallFeed({ balls, summaries }) {
   const recent = [...balls].reverse().slice(0, 40);
 
   return (
@@ -21,7 +21,7 @@ export function KbBallFeed({ balls, summaries, latestSeq }) {
             <div className="kb-summary__head">
               <h2 className="kb-summary__title">
                 <Sparkles size={15} aria-hidden="true" />
-                AI Innings {s.innings} Summary
+                Innings {s.innings} Summary
               </h2>
             </div>
             <ul className="kb-summary__list">
@@ -37,9 +37,8 @@ export function KbBallFeed({ balls, summaries, latestSeq }) {
         <div className="kb-card__header">
           <span className="kb-card__eyebrow">
             <Radio size={14} color="#009270" aria-hidden="true" />
-            Live Ball-by-Ball Commentary
+            Ball-by-Ball Commentary
           </span>
-          <span className="kb-muted kb-mono kb-tabular">Latest seq #{latestSeq}</span>
         </div>
 
         {recent.length === 0 ? (
@@ -55,7 +54,6 @@ export function KbBallFeed({ balls, summaries, latestSeq }) {
               <article key={b.seq} className="kb-feed__item">
                 <div className="kb-feed__over-col">
                   <span className="kb-feed__over">{overLabel}</span>
-                  <span className="kb-feed__seq">#{b.seq}</span>
                 </div>
                 <KbBallBadge runs={b.runs} isWicket={b.isWicket} extraType={b.extraType} />
                 <div className="kb-feed__text-col">
@@ -64,7 +62,7 @@ export function KbBallFeed({ balls, summaries, latestSeq }) {
                   ) : (
                     <div className="kb-feed__pending">
                       <Sparkles size={13} aria-hidden="true" />
-                      <span>Generating AI commentary...</span>
+                      <span>Writing commentary...</span>
                     </div>
                   )}
                 </div>

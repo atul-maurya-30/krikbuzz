@@ -109,6 +109,15 @@ async function scoreCompletedOver(matchId, cycle, innings, over, cycleBalls) {
   broadcastToMatch(matchId, { type: 'leaderboard', cycle, innings, over, actualBucket, overRuns, leaderboard });
 }
 
+function hydrateCommentary(matchId, savedBall) {
+  generateBallCommentary(savedBall)
+    .then(async (commentary) => {
+      await updateBallCommentary(matchId, savedBall.seq, commentary);
+      broadcastToMatch(matchId, { type: 'commentary', seq: savedBall.seq, commentary });
+    })
+    .catch(() => {});
+}
+
 async function advanceAndPrune(matchId) {
   const newCycle = await advanceMatchCycle(matchId);
   if (newCycle === null) return null;
@@ -154,12 +163,7 @@ export function triggerEndInnings(matchId = 'demo') {
       });
       if (savedBall) {
         broadcastToMatch(matchId, { type: 'ball', ...savedBall });
-        generateBallCommentary(savedBall)
-          .then(async (commentary) => {
-            await updateBallCommentary(matchId, savedBall.seq, commentary);
-            broadcastToMatch(matchId, { type: 'commentary', seq: savedBall.seq, commentary });
-          })
-          .catch(() => {});
+        hydrateCommentary(matchId, savedBall);
       }
       return { endedInnings: 1, nextInnings: 2 };
     }
@@ -214,14 +218,7 @@ export function stepSimulation(matchId = 'demo', forcedOutcome = null) {
 
     // Immediate broadcast (<1s) — never blocked by LLM commentary
     broadcastToMatch(matchId, { type: 'ball', ...savedBall });
-
-    // Non-blocking AI commentary
-    generateBallCommentary(savedBall)
-      .then(async (commentary) => {
-        await updateBallCommentary(matchId, savedBall.seq, commentary);
-        broadcastToMatch(matchId, { type: 'commentary', seq: savedBall.seq, commentary });
-      })
-      .catch(() => {});
+    hydrateCommentary(matchId, savedBall);
 
     const updatedBalls = [...balls, savedBall];
     const newLegal = innStat.legalBalls + (savedBall.isLegal ? 1 : 0);

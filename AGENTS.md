@@ -14,6 +14,11 @@
 - **Scaling (G1):** Redis Pub/Sub (`redis`) across 2+ WS instances (graceful single-instance fallback when `REDIS_URL` is omitted).
 - **AI:** Groq (`qwen/qwen3.8-27b` default via `GROQ_API_KEY`), plus optional NVIDIA NIM (`NVIDIA_API_KEY` / Nemotron Ultra) and Gemini (`GEMINI_API_KEY`), with grounded deterministic fallbacks.
 - **Walkthrough Readability:** Keep modules focused (`< ~250` lines each), no unnecessary abstractions or frameworks. Every line must be easy to explain in a 20-minute AI walkthrough.
+- **Stack-Native Simplicity (Anti-Overcoding Rule):** Use each tool in the stack for what it was designed to do instead of writing unbounded boilerplate or layered workarounds to solve one problem:
+  - Prefer the smallest idiomatic solution in Node.js (non-blocking I/O, single `JSON.stringify` per broadcast), Express (middleware/validation at route boundary), `ws` (native ping/pong + `close` cleanup), MongoDB (`$inc`, unique indexes, targeted queries), and React 19 (minimal `useState`, no side effects inside `useMemo`, no redundant `useRef` mirrors or extra coordination booleans).
+  - Never fetch entire collections (e.g., `since=0`) when a targeted query (`since=<firstMissingSeq - 1>`) or tiny TTL cache works.
+  - Keep **fan-facing UI** strictly for users: no raw `#seq` IDs, REST route paths, HTTP status-code test hints, or manual disconnect dev widgets in fan views.
+  - **Delete, don't accumulate:** Immediately remove superseded components, dead CSS classes, unused helpers, and write-only `localStorage` keys instead of leaving them behind.
 
 ## 3. Deployment & Runtime Constraints
 - **Local Dev:** Unified server at `http://localhost:3000` (API + WS + built UI); Vite dev server at `http://localhost:5173` proxies `/api` and `/ws` to `:3000`.
@@ -72,7 +77,7 @@ Never rename, remove, or break these paths, payloads, or status codes:
 - Every custom CSS class MUST start with `.kb-` (BEM: `.kb-<block>`, `.kb-<block>__<element>`, `.kb-<block>--<modifier>`).
 - Every CSS custom property MUST start with `--kb-`.
 - Every `@keyframes` name MUST start with `kb-`.
-- React components use `Kb*` prefix (`KbTopbar.jsx`, `KbScoreboard.jsx`, etc.); `localStorage` keys use `kb_*` (`kb_token`, `kb_user`, `kb_last_seq`, `kb_offline_demo`).
+- React components use `Kb*` prefix (`KbTopbar.jsx`, `KbScoreboard.jsx`, etc.); `localStorage` keys use `kb_*` (`kb_token`, `kb_user`, `kb_offline_demo`).
 - Only minimal base reset (`*, *::before, *::after`, `html`, `body`, `button, input, select`) may be unprefixed.
 - Mobile-first (`360px+` base, `640px`, `960px`), WCAG AA contrast, `44px` min touch targets, `:focus-visible` ring, `prefers-reduced-motion: reduce`, ARIA live regions, loading/empty/error states.
 - Verified automatically via `npm run lint:css`.

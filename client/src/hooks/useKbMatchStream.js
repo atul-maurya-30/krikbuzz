@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function useKbMatchStream({
   matchId = 'demo',
@@ -9,19 +9,12 @@ export function useKbMatchStream({
   onLeaderboard,
   onSummary,
   onCycleReset,
-  onReconnect,
-  onReplayComplete
+  onReconnect
 }) {
   const [balls, setBalls] = useState([]);
   const [wsStatus, setWsStatus] = useState('connecting');
-  const [manualPaused, setManualPaused] = useState(false);
-
   const lastSeqRef = useRef(0);
   const currentCycleRef = useRef(initialCycle);
-  const wsRef = useRef(null);
-  const connectFnRef = useRef(null);
-  const manualPausedRef = useRef(false);
-  const replayTrackingRef = useRef(null);
 
   useEffect(() => {
     if (initialCycle > currentCycleRef.current) {
@@ -31,6 +24,7 @@ export function useKbMatchStream({
 
   useEffect(() => {
     if (!ready) return;
+    let ws;
     let reconnectTimer;
     let closedByUser = false;
     let attempt = 0;
@@ -49,46 +43,24 @@ export function useKbMatchStream({
       }
     }
 
-    function connect(isManualReconnect = false) {
-      if (closedByUser || manualPausedRef.current) return;
-      const sinceSeq = lastSeqRef.current;
+    function connect() {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${window.location.host}/ws?matchId=${matchId}&since=${sinceSeq}`;
-      setWsStatus(attempt > 0 || isManualReconnect ? 'reconnecting' : 'connecting');
-
-      if (isManualReconnect) {
-        const tracker = { sinceSeq, seqs: [], timer: null };
-        tracker.timer = setTimeout(() => {
-          if (replayTrackingRef.current === tracker) {
-            replayTrackingRef.current = null;
-            onReplayComplete?.({ sinceSeq: tracker.sinceSeq, seqs: tracker.seqs });
-          }
-        }, 650);
-        replayTrackingRef.current = tracker;
-      }
-
-      const ws = new WebSocket(url);
-      wsRef.current = ws;
+      const url = `${proto}//${window.location.host}/ws?matchId=${matchId}&since=${lastSeqRef.current}`;
+      setWsStatus(attempt > 0 ? 'reconnecting' : 'connecting');
+      ws = new WebSocket(url);
 
       ws.onopen = () => {
-        const wasReconnect = attempt > 0 || isManualReconnect;
+        const wasReconnect = attempt > 0;
         attempt = 0;
         setWsStatus('live');
-        if (wasReconnect && !isManualReconnect) onReconnect?.();
-        if (isManualReconnect) onReconnect?.();
+        if (wasReconnect) onReconnect?.();
       };
 
       ws.onmessage = (evt) => {
         try {
           const msg = JSON.parse(evt.data);
           if (msg.type === 'ball') {
-            if (msg.seq > lastSeqRef.current) {
-              lastSeqRef.current = msg.seq;
-              localStorage.setItem(`kb_last_seq_${matchId}`, String(msg.seq));
-            }
-            if (replayTrackingRef.current && msg.seq > replayTrackingRef.current.sinceSeq) {
-              replayTrackingRef.current.seqs.push(msg.seq);
-            }
+            if (msg.seq > lastSeqRef.current) lastSeqRef.current = msg.seq;
             const ballCycle = Number(msg.cycle || 1);
             if (ballCycle < currentCycleRef.current) return;
             if (ballCycle > currentCycleRef.current) {
@@ -124,42 +96,21 @@ export function useKbMatchStream({
       };
 
       ws.onclose = () => {
-        if (closedByUser || manualPausedRef.current) return;
+        if (closedByUser) return;
         attempt += 1;
         const delay = Math.min(8000, 1000 * 2 ** Math.min(attempt - 1, 3));
         setWsStatus(navigator.onLine ? 'reconnecting' : 'offline');
-        reconnectTimer = setTimeout(() => connect(false), delay);
+        reconnectTimer = setTimeout(connect, delay);
       };
     }
 
-    connectFnRef.current = connect;
-    connect(false);
-
+    connect();
     return () => {
       closedByUser = true;
       clearTimeout(reconnectTimer);
-      if (replayTrackingRef.current?.timer) clearTimeout(replayTrackingRef.current.timer);
-      wsRef.current?.close();
+      ws?.close();
     };
   }, [matchId, ready]);
 
-  const disconnect = useCallback(() => {
-    manualPausedRef.current = true;
-    setManualPaused(true);
-    setWsStatus('disconnected');
-    if (replayTrackingRef.current?.timer) {
-      clearTimeout(replayTrackingRef.current.timer);
-      replayTrackingRef.current = null;
-    }
-    wsRef.current?.close();
-    return lastSeqRef.current;
-  }, []);
-
-  const reconnect = useCallback(() => {
-    manualPausedRef.current = false;
-    setManualPaused(false);
-    connectFnRef.current?.(true);
-  }, []);
-
-  return { balls, wsStatus, manualPaused, lastSeqRef, setBalls, disconnect, reconnect };
+  return { balls, wsStatus, setBalls };
 }

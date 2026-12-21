@@ -70,7 +70,7 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
           <MessageSquare size={14} color="#009270" aria-hidden="true" />
           Live Fan Chat
         </span>
-        <span className="kb-muted kb-mono">5 msgs / 10s · AI Moderated</span>
+        <span className="kb-muted">Keep it respectful</span>
       </div>
 
       <div className="kb-panel__scroll" role="log" aria-live="polite">
@@ -121,7 +121,7 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
           disabled={cooldown > 0}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={token ? 'Say something nice... (try an insult to test 422)' : 'Sign in to join fan chat...'}
+          placeholder={token ? 'Write a message...' : 'Sign in to join fan chat...'}
           aria-label="Chat message"
         />
         <button type="submit" className="kb-btn-primary" disabled={sending || cooldown > 0} aria-label="Send chat message">

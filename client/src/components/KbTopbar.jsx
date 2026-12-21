@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, LogIn, Shield, User, Wifi, WifiOff } from 'lucide-react';
+import { Bell, LogIn, Shield, User } from 'lucide-react';
 
 const TABS = [
   { id: 'commentary', label: 'Commentary' },
@@ -11,9 +11,6 @@ const TABS = [
 
 export function KbTopbar({
   wsStatus,
-  latestSeq,
-  manualPaused,
-  onToggleConnection,
   wicketAlerts,
   onToggleAlerts,
   user,
@@ -22,7 +19,7 @@ export function KbTopbar({
   activeTab,
   onTabChange
 }) {
-  const isConnected = wsStatus === 'live';
+  const isLive = wsStatus === 'live';
 
   return (
     <header className="kb-header">
@@ -31,29 +28,11 @@ export function KbTopbar({
           <span className="kb-header__wordmark">krikbuzz</span>
           <span className="kb-live-pill" aria-live="polite">
             <span className="kb-live-pill__dot" aria-hidden="true" />
-            {isConnected ? 'LIVE' : wsStatus}
+            {isLive ? 'LIVE' : wsStatus}
           </span>
         </div>
 
         <div className="kb-header__controls">
-          <div className="kb-ws-chip">
-            {isConnected ? (
-              <Wifi size={14} color="#a7f3d0" aria-hidden="true" />
-            ) : (
-              <WifiOff size={14} color="#fde047" aria-hidden="true" />
-            )}
-            <span className="kb-ws-chip__seq">
-              {manualPaused ? `paused @ #${latestSeq}` : `seq #${latestSeq}`}
-            </span>
-            <button
-              type="button"
-              onClick={onToggleConnection}
-              className={`kb-ws-chip__btn ${manualPaused ? 'kb-ws-chip__btn--warn' : ''}`}
-            >
-              {manualPaused ? 'Reconnect & Replay' : 'Simulate Disconnect'}
-            </button>
-          </div>
-
           <button
             type="button"
             className={`kb-header__btn ${wicketAlerts ? 'kb-header__btn--alert-on' : ''}`}
@@ -69,7 +48,7 @@ export function KbTopbar({
               type="button"
               className={`kb-header__btn ${user.role === 'admin' ? 'kb-header__btn--admin' : ''}`}
               onClick={onLogout}
-              title={`Signed in as ${user.name} (${user.role}) — click to logout`}
+              title={`Signed in as ${user.name} (${user.role}) - click to logout`}
             >
               {user.role === 'admin' ? <Shield size={13} aria-hidden="true" /> : <User size={13} aria-hidden="true" />}
               <span>{user.role === 'admin' ? 'Admin' : user.name.split(' ')[0]} · Out</span>

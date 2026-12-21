@@ -64,6 +64,8 @@ export function broadcastToMatch(matchId, message) {
 
 export function attachWebSocketServer(httpServer, { replayFetcher = getBallsSince, matchChecker = getMatchById } = {}) {
   const wss = new WebSocketServer({ noServer: true });
+  const knownMatches = new Map();
+  const MATCH_CACHE_TTL_MS = 60_000;
 
   heartbeatTimer = setInterval(() => {
     for (const ws of wss.clients) {
@@ -110,14 +112,18 @@ export function attachWebSocketServer(httpServer, { replayFetcher = getBallsSinc
     const sinceSeq = Number.isFinite(sinceParam) && sinceParam >= 0 ? Math.floor(sinceParam) : 0;
 
     if (matchChecker) {
-      try {
-        const exists = await matchChecker(matchId);
-        if (!exists) {
-          ws.close(4404, 'Match not found');
-          return;
+      const cachedUntil = knownMatches.get(matchId) || 0;
+      if (Date.now() >= cachedUntil) {
+        try {
+          const exists = await matchChecker(matchId);
+          if (!exists) {
+            ws.close(4404, 'Match not found');
+            return;
+          }
+          knownMatches.set(matchId, Date.now() + MATCH_CACHE_TTL_MS);
+        } catch {
+          // Proceed if checker unavailable in isolated environments
         }
-      } catch {
-        // Proceed if checker unavailable in isolated environments
       }
     }
 

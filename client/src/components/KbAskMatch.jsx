@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Info, Mic, MicOff, Sparkles } from 'lucide-react';
+import { Mic, MicOff, Sparkles } from 'lucide-react';
 import { kbFetch } from '../api/kbClient.js';
 
 const QUICK_QUESTIONS = [
@@ -7,23 +7,16 @@ const QUICK_QUESTIONS = [
   'What is the current run rate?',
   'Who has the most wickets?',
   'How many wides have been bowled?',
-  'What is the weather in Mumbai?'
+  'What is the score right now?'
 ];
 
-function looksLikeRefusal(text) {
-  const t = String(text || '').toLowerCase();
-  return t.includes('cannot answer') || t.includes('does not contain') || t.includes('no balls have been bowled');
-}
-
-export function KbAskMatch({ matchId, latestSeq }) {
+export function KbAskMatch({ matchId }) {
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Ask me anything about this match! Every answer is strictly grounded in stored ball-by-ball data.',
-      seq: latestSeq || null,
-      grounded: true
+      text: 'Ask about scores, batters, bowlers, boundaries, or extras from this match.'
     }
   ]);
   const [error, setError] = useState('');
@@ -39,8 +32,7 @@ export function KbAskMatch({ matchId, latestSeq }) {
     setError('');
     if (!presetText) setQuestion('');
 
-    const qId = `q-${Date.now()}`;
-    setHistory((prev) => [...prev, { id: qId, role: 'user', text: q }]);
+    setHistory((prev) => [...prev, { id: `q-${Date.now()}`, role: 'user', text: q }]);
 
     try {
       const data = await kbFetch(`/api/matches/${matchId}/ask`, {
@@ -49,13 +41,7 @@ export function KbAskMatch({ matchId, latestSeq }) {
       });
       setHistory((prev) => [
         ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: data.answer,
-          seq: latestSeq || 0,
-          grounded: !looksLikeRefusal(data.answer)
-        }
+        { id: `a-${Date.now()}`, role: 'assistant', text: data.answer }
       ]);
     } catch (err) {
       setError(err.message);
@@ -97,9 +83,9 @@ export function KbAskMatch({ matchId, latestSeq }) {
       <div className="kb-card__header">
         <span className="kb-card__eyebrow">
           <Sparkles size={14} color="#009270" aria-hidden="true" />
-          Ask the Match (Grounded AI)
+          Ask the Match
         </span>
-        <span className="kb-ask__guard">Strict Data Guardrail</span>
+        <span className="kb-ask__guard">Match stats only</span>
       </div>
 
       <div className="kb-chips">
@@ -113,30 +99,12 @@ export function KbAskMatch({ matchId, latestSeq }) {
       <div className="kb-panel__scroll">
         {history.map((item) => (
           <div key={item.id} className={`kb-ask__row ${item.role === 'user' ? 'kb-ask__row--user' : ''}`}>
-            <div
-              className={`kb-ask__bubble ${
-                item.role === 'user'
-                  ? 'kb-ask__bubble--user'
-                  : item.grounded
-                  ? 'kb-ask__bubble--grounded'
-                  : 'kb-ask__bubble--refused'
-              }`}
-            >
+            <div className={`kb-ask__bubble ${item.role === 'user' ? 'kb-ask__bubble--user' : 'kb-ask__bubble--grounded'}`}>
               <p>{item.text}</p>
-              {item.role === 'assistant' && item.seq !== null && (
-                <div className="kb-ask__meta">
-                  <Info size={11} aria-hidden="true" />
-                  <span>
-                    {item.grounded
-                      ? `Grounded in match data (seq #${item.seq})`
-                      : `Refused · Ungrounded query (seq #${item.seq})`}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         ))}
-        {busy && <div className="kb-feed__pending">Checking stored match data...</div>}
+        {busy && <div className="kb-feed__pending">Checking match data...</div>}
         {listening && <div className="kb-muted" role="status">Listening...</div>}
       </div>
 

@@ -32,22 +32,6 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.kb-mono {
-  font-family: var(--kb-font-mono);
-}
-
-.kb-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* Sticky Cricbuzz Emerald Header */
 .kb-header {
   position: sticky;
@@ -116,51 +100,6 @@ select:focus-visible {
 
 .kb-header__controls::-webkit-scrollbar {
   display: none;
-}
-
-.kb-ws-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--kb-emerald-dark);
-  border-radius: var(--kb-radius-sm);
-  padding: 4px 8px;
-  font-size: 0.72rem;
-  flex-shrink: 0;
-}
-
-.kb-ws-chip__seq {
-  display: none;
-  font-family: var(--kb-font-mono);
-  font-size: 0.69rem;
-  color: rgba(255, 255, 255, 0.92);
-  font-variant-numeric: tabular-nums;
-}
-
-.kb-ws-chip__btn {
-  border: none;
-  border-radius: var(--kb-radius-sm);
-  padding: 4px 8px;
-  min-height: 30px;
-  font-size: 0.69rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  background: rgba(255, 255, 255, 0.16);
-  color: var(--kb-white);
-}
-
-.kb-ws-chip__btn:hover {
-  background: rgba(255, 255, 255, 0.28);
-}
-
-.kb-ws-chip__btn--warn {
-  background: var(--kb-yellow);
-  color: var(--kb-text);
-}
-
-.kb-ws-chip__btn--warn:hover {
-  background: var(--kb-yellow-hover);
 }
 
 .kb-header__btn {
@@ -304,12 +243,6 @@ select:focus-visible {
   background: var(--kb-emerald-soft);
   border-color: var(--kb-emerald-border);
   color: var(--kb-emerald-ink);
-}
-
-.kb-banner--amber {
-  background: var(--kb-amber-bg);
-  border-color: var(--kb-amber-border);
-  color: var(--kb-amber-ink);
 }
 
 .kb-banner--red {
@@ -688,13 +621,6 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.kb-feed__seq {
-  font-family: var(--kb-font-mono);
-  font-size: 0.64rem;
-  color: var(--kb-text-soft);
-  font-variant-numeric: tabular-nums;
-}
-
 .kb-feed__text-col {
   flex: 1;
   min-width: 0;
@@ -1052,22 +978,6 @@ select:focus-visible {
   border: 1px solid var(--kb-border);
 }
 
-.kb-ask__bubble--refused {
-  background: var(--kb-amber-bg);
-  color: var(--kb-amber-ink);
-  border: 1px solid var(--kb-amber-border);
-}
-
-.kb-ask__meta {
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--kb-font-mono);
-  font-size: 0.68rem;
-  opacity: 0.78;
-}
-
 /* Auth Modal */
 .kb-modal-backdrop {
   position: fixed;
@@ -1222,9 +1132,6 @@ select:focus-visible {
 }
 
 @media (min-width: 768px) {
-  .kb-ws-chip__seq {
-    display: inline;
-  }
   .kb-stats-grid {
     grid-template-columns: 1fr 1fr;
   }

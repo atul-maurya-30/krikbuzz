@@ -23,15 +23,12 @@ export default function App() {
   const [myPreds, setMyPreds] = useState([]);
   const [tab, setTab] = useState('commentary');
   const [loading, setLoading] = useState(true);
-  const [hydrated, setHydrated] = useState(false);
   const [resetPendingBall, setResetPendingBall] = useState(false);
   const [banner, setBanner] = useState(null);
-  const [isOfflineNotice, setIsOfflineNotice] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [wicketAlerts, setWicketAlerts] = useState(false);
   const [simulatorRunning, setSimulatorRunning] = useState(true);
   const [simBusy, setSimBusy] = useState(false);
-  const [adminStatus, setAdminStatus] = useState('');
 
   const [token, setToken] = useState(() => localStorage.getItem('kb_token') || '');
   const [user, setUser] = useState(() => {
@@ -50,8 +47,7 @@ export default function App() {
     setUser(null);
     setMyPreds([]);
     setShowAuth(true);
-    setBanner({ tone: 'red', text: 'Session expired — please sign in again.' });
-    setIsOfflineNotice(false);
+    setBanner({ tone: 'red', text: 'Session expired. Please sign in again.' });
   }, []);
 
   const refreshMyPredictions = useCallback(() => {
@@ -63,10 +59,11 @@ export default function App() {
       });
   }, [matchId, handleAuthExpired]);
 
-  const { balls, wsStatus, manualPaused, setBalls, disconnect, reconnect } = useKbMatchStream({
+  const ballsRef = useRef([]);
+  const { balls, wsStatus, setBalls } = useKbMatchStream({
     matchId,
     initialCycle: match?.currentCycle || 1,
-    ready: hydrated,
+    ready: !loading,
     wicketAlertsRef,
     onChat: (msg) => {
       setChat((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg]));
@@ -94,7 +91,9 @@ export default function App() {
       localStorage.removeItem(`kb_offline_${matchId}`);
     },
     onReconnect: () => {
-      kbFetch(`/api/matches/${matchId}/balls?since=0`)
+      const firstBlank = ballsRef.current.find((b) => !b.commentary);
+      if (!firstBlank) return;
+      kbFetch(`/api/matches/${matchId}/balls?since=${Math.max(0, firstBlank.seq - 1)}`)
         .then((d) => {
           const fresh = d.balls || [];
           if (fresh.length === 0) return;
@@ -102,44 +101,20 @@ export default function App() {
           setBalls((prev) => prev.map((b) => (bySeq.has(b.seq) && bySeq.get(b.seq).commentary ? { ...b, commentary: bySeq.get(b.seq).commentary } : b)));
         })
         .catch(() => {});
-    },
-    onReplayComplete: ({ sinceSeq, seqs }) => {
-      if (seqs.length > 0) {
-        const list = seqs.slice(0, 8).map((n) => `#${n}`).join(', ');
-        const suffix = seqs.length > 8 ? ` ... #${seqs[seqs.length - 1]}` : '';
-        setBanner({
-          tone: 'green',
-          text: `Reconnected (/ws?matchId=${matchId}&since=${sinceSeq}): Replayed ${seqs.length} missed ball${seqs.length === 1 ? '' : 's'} (${list}${suffix}) in exact order.`
-        });
-      } else {
-        setBanner({
-          tone: 'green',
-          text: `Reconnected to /ws?matchId=${matchId}&since=${sinceSeq}. Feed is up to date.`
-        });
-      }
     }
   });
+  ballsRef.current = balls;
 
   useEffect(() => {
-    if (wsStatus === 'live' && isOfflineNotice) {
-      setBanner(null);
-      setIsOfflineNotice(false);
-    }
-  }, [wsStatus, isOfflineNotice]);
+    if (wsStatus === 'live' && banner?.offline) setBanner(null);
+  }, [wsStatus, banner]);
 
   useEffect(() => {
     if (balls.length > 0 && resetPendingBall) setResetPendingBall(false);
   }, [balls.length, resetPendingBall]);
 
   const view = useMemo(() => {
-    if (balls.length > 0) {
-      const computed = computeMatchView(balls, match);
-      localStorage.setItem(
-        `kb_offline_${matchId}`,
-        JSON.stringify({ match, view: computed, cycle: match?.currentCycle || 1, updatedAt: Date.now() })
-      );
-      return computed;
-    }
+    if (balls.length > 0) return computeMatchView(balls, match);
     if (resetPendingBall) return computeMatchView([], match);
     try {
       const cached = JSON.parse(localStorage.getItem(`kb_offline_${matchId}`) || 'null');
@@ -147,6 +122,15 @@ export default function App() {
     } catch {}
     return computeMatchView([], match);
   }, [balls, match, resetPendingBall]);
+
+  // Persist offline scorecard snapshot in an effect rather than inside useMemo
+  useEffect(() => {
+    if (balls.length === 0) return;
+    localStorage.setItem(
+      `kb_offline_${matchId}`,
+      JSON.stringify({ match, view, cycle: match?.currentCycle || 1, updatedAt: Date.now() })
+    );
+  }, [matchId, match, view.innings, view.runs, view.wickets, view.legalBalls, balls.length]);
 
   useEffect(() => {
     let active = true;
@@ -169,15 +153,11 @@ export default function App() {
       })
       .catch(() => {
         if (active) {
-          setBanner({ tone: 'red', text: 'Offline mode — showing cached scorecard if available.' });
-          setIsOfflineNotice(true);
+          setBanner({ tone: 'red', offline: true, text: 'Offline mode. Showing cached scorecard if available.' });
         }
       })
       .finally(() => {
-        if (active) {
-          setLoading(false);
-          setHydrated(true);
-        }
+        if (active) setLoading(false);
       });
     return () => { active = false; };
   }, []);
@@ -190,19 +170,6 @@ export default function App() {
     refreshMyPredictions();
   }, [token, refreshMyPredictions]);
 
-  function handleToggleConnection() {
-    if (manualPaused) {
-      reconnect();
-    } else {
-      const frozenSeq = disconnect();
-      setBanner({
-        tone: 'amber',
-        text: `WebSocket disconnected at seq #${frozenSeq}. Backend simulator continues writing to DB.`
-      });
-      setIsOfflineNotice(false);
-    }
-  }
-
   function handleAuthSuccess(newToken, newUser) {
     localStorage.setItem('kb_token', newToken);
     localStorage.setItem('kb_user', JSON.stringify(newUser));
@@ -210,7 +177,6 @@ export default function App() {
     setUser(newUser);
     setShowAuth(false);
     setBanner(null);
-    setIsOfflineNotice(false);
   }
 
   function handleLogout() {
@@ -223,7 +189,6 @@ export default function App() {
   async function toggleWicketAlerts() {
     if (!('Notification' in window)) {
       setBanner({ tone: 'red', text: 'Browser notifications are not supported on this browser.' });
-      setIsOfflineNotice(false);
       return;
     }
     if (!wicketAlerts) {
@@ -234,7 +199,6 @@ export default function App() {
       } else {
         setBanner({ tone: 'red', text: 'Notification permission was denied.' });
       }
-      setIsOfflineNotice(false);
     } else {
       setWicketAlerts(false);
     }
@@ -242,37 +206,23 @@ export default function App() {
 
   async function handleSimulate(payload) {
     setSimBusy(true);
-    setAdminStatus('');
     try {
       const data = await kbFetch(`/api/matches/${matchId}/simulate`, { method: 'POST', token, body: payload });
       if (typeof data.simulatorRunning === 'boolean') setSimulatorRunning(data.simulatorRunning);
-      setAdminStatus(`Status: ${data.status}`);
     } catch (err) {
-      if (err.status === 401) {
-        handleAuthExpired();
-      } else {
-        setBanner({ tone: 'red', text: err.message });
-        setIsOfflineNotice(false);
-      }
+      if (err.status === 401) handleAuthExpired();
+      else setBanner({ tone: 'red', text: err.message });
     } finally {
       setSimBusy(false);
     }
   }
 
-  const bannerClass =
-    banner?.tone === 'green'
-      ? 'kb-banner kb-banner--green'
-      : banner?.tone === 'amber'
-      ? 'kb-banner kb-banner--amber'
-      : 'kb-banner kb-banner--red';
+  const bannerClass = banner?.tone === 'green' ? 'kb-banner kb-banner--green' : 'kb-banner kb-banner--red';
 
   return (
     <div>
       <KbTopbar
         wsStatus={wsStatus}
-        latestSeq={view.latestSeq}
-        manualPaused={manualPaused}
-        onToggleConnection={handleToggleConnection}
         wicketAlerts={wicketAlerts}
         onToggleAlerts={toggleWicketAlerts}
         user={user}
@@ -289,12 +239,7 @@ export default function App() {
               <Activity size={16} aria-hidden="true" />
               <span>{banner.text}</span>
             </div>
-            <button
-              type="button"
-              className="kb-banner__close"
-              onClick={() => { setBanner(null); setIsOfflineNotice(false); }}
-              aria-label="Dismiss banner"
-            >
+            <button type="button" className="kb-banner__close" onClick={() => setBanner(null)} aria-label="Dismiss banner">
               <X size={15} aria-hidden="true" />
             </button>
           </div>
@@ -308,11 +253,10 @@ export default function App() {
           user={user}
           simulatorRunning={simulatorRunning}
           simBusy={simBusy}
-          adminStatus={adminStatus}
           onSimulate={handleSimulate}
         />
 
-        {tab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} latestSeq={view.latestSeq} />}
+        {tab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} />}
         {tab === 'predictions' && (
           <KbPredictions
             matchId={matchId}
@@ -336,7 +280,7 @@ export default function App() {
             onAuthExpired={handleAuthExpired}
           />
         )}
-        {tab === 'ask' && <KbAskMatch matchId={matchId} latestSeq={view.latestSeq} />}
+        {tab === 'ask' && <KbAskMatch matchId={matchId} />}
         {tab === 'leaderboard' && <KbLeaderboard leaderboard={leaderboard} currentUserId={user?.id} />}
       </main>
 

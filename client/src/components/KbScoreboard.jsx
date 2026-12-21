@@ -11,7 +11,6 @@ export function KbScoreboard({
   user,
   simulatorRunning,
   simBusy,
-  adminStatus,
   onSimulate
 }) {
   const firstInnings = (view.inningsList || []).find((i) => i.innings === 1);
@@ -26,7 +25,7 @@ export function KbScoreboard({
           <span className="kb-score__subtitle">{view.maxOvers}-over format</span>
         </div>
         <span className="kb-score__status">
-          {wsStatus === 'live' ? 'In Progress' : wsStatus === 'disconnected' ? 'Paused (Offline)' : 'Reconnecting...'}
+          {wsStatus === 'live' ? 'In Progress' : 'Reconnecting...'}
         </span>
       </div>
 
@@ -144,7 +143,7 @@ export function KbScoreboard({
               <div className="kb-admin-bar__top">
                 <span className="kb-admin-bar__title">
                   <Shield size={14} aria-hidden="true" />
-                  Admin Simulator (POST /api/matches/{match?.id || 'demo'}/simulate)
+                  Match Controls
                 </span>
                 <button
                   type="button"
@@ -174,7 +173,6 @@ export function KbScoreboard({
                 <button type="button" disabled={simBusy} className="kb-admin-bar__btn" onClick={() => onSimulate({ action: 'reset' })}>
                   New Cycle
                 </button>
-                {adminStatus && <span className="kb-muted" role="status">{adminStatus}</span>}
               </div>
             </div>
           )}

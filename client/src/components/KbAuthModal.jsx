@@ -90,10 +90,10 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
 
           <div className="kb-demo-logins">
             <button type="button" className="kb-btn-outline" disabled={busy} onClick={() => quickLogin('fan@krikbuzz.live', 'Fan@123')}>
-              Demo Fan
+              Guest Fan
             </button>
             <button type="button" className="kb-btn-outline" disabled={busy} onClick={() => quickLogin('admin@krikbuzz.live', 'Admin@123')}>
-              Demo Admin
+              Guest Admin
             </button>
           </div>
 
