@@ -1,3 +1,4 @@
+// Krikbuzz Live — Created by Atul (India AI Open · Round 2, Dec 2026)
 import express from 'express';
 import cors from 'cors';
 import http from 'node:http';
@@ -46,6 +47,10 @@ export function createApp() {
     origin: config.allowedOrigins.length > 0 ? config.allowedOrigins : !config.isProduction
   }));
   app.use(express.json({ limit: '64kb' }));
+  app.use((_req, res, next) => {
+    res.setHeader('X-Author', 'Atul');
+    next();
+  });
   app.use((err, _req, res, next) => {
     if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
       return res.status(400).json({ error: 'Invalid JSON body' });

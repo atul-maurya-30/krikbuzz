@@ -1,3 +1,4 @@
+// Krikbuzz Live — Cricket Domain Engine · Created by Atul (India AI Open · Round 2, Dec 2026)
 export const VALID_BUCKETS = ['0-5', '6-10', '11+'];
 
 export function getBucket(runs) {

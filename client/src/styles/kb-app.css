@@ -342,6 +342,15 @@ select:focus-visible {
   font-size: 0.86rem;
 }
 
+.kb-footer {
+  margin-top: var(--kb-space-4);
+  padding-top: var(--kb-space-3);
+  border-top: 1px solid var(--kb-border);
+  text-align: center;
+  color: var(--kb-text-muted);
+  font-size: 0.8rem;
+}
+
 @media (min-width: 640px) {
   .kb-shell {
     padding: var(--kb-space-4);

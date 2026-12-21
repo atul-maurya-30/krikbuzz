@@ -1,3 +1,4 @@
+// Krikbuzz Live — WebSocket Hub & Two-Phase Replay · Created by Atul (India AI Open · Round 2, Dec 2026)
 import { WebSocketServer } from 'ws';
 import { createClient } from 'redis';
 import { config } from './config.js';

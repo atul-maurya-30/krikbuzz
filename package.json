@@ -1,6 +1,8 @@
 {
   "name": "krikbuzz-live",
   "version": "1.0.0",
+  "author": "Atul",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

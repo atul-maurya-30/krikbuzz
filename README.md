@@ -64,5 +64,8 @@ npm test              # Runs cricket, replay-race, and contract tests
 npm run test:load     # Runs 50-client <1s WS check against ws://localhost:3000
 ```
 
+## Author
+Created by **Atul** for **India AI Open · Round 2** (Full Stack Developer · Build, Dec 2026). Licensed under the [MIT License](LICENSE).
+
 ## AI Usage Log
 - Architecture planning (`AGENTS.md`, `kb-` CSS convention, monotonic `seq` cycling), backend/frontend scaffolding, and automated test suites were built collaboratively with AI coding assistance and verified locally via unit, replay-race, contract, CSS-lint, and 50-client WebSocket tests.

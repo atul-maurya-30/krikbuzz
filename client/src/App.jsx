@@ -1,3 +1,4 @@
+// Krikbuzz Live — Created by Atul (India AI Open · Round 2, Dec 2026)
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { kbFetch } from './api/kbClient.js';
 import { useKbMatchStream } from './hooks/useKbMatchStream.js';
@@ -263,6 +264,10 @@ export default function App() {
       )}
       {tab === 'chat' && <KbFanChat matchId={matchId} messages={chat} token={token} onNeedAuth={() => setShowAuth(true)} />}
       {tab === 'ask' && <KbAskMatch matchId={matchId} />}
+
+      <footer className="kb-footer">
+        Krikbuzz Live · Built by Atul · © 2026
+      </footer>
     </main>
   );
 }
