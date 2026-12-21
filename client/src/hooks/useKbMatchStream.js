@@ -8,7 +8,8 @@ export function useKbMatchStream({
   onChat,
   onLeaderboard,
   onSummary,
-  onCycleReset
+  onCycleReset,
+  onReconnect
 }) {
   const [balls, setBalls] = useState([]);
   const [wsStatus, setWsStatus] = useState('connecting');
@@ -49,8 +50,10 @@ export function useKbMatchStream({
       ws = new WebSocket(url);
 
       ws.onopen = () => {
+        const isReconnect = attempt > 0;
         attempt = 0;
         setWsStatus('live');
+        if (isReconnect) onReconnect?.();
       };
 
       ws.onmessage = (evt) => {
@@ -81,7 +84,7 @@ export function useKbMatchStream({
           } else if (msg.type === 'chat' && msg.message) {
             onChat?.(msg.message);
           } else if (msg.type === 'leaderboard') {
-            onLeaderboard?.(msg.leaderboard || []);
+            onLeaderboard?.(msg);
           } else if (msg.type === 'summary') {
             if (!msg.cycle || Number(msg.cycle) === currentCycleRef.current) {
               onSummary?.({ innings: msg.innings, summary: msg.summary });

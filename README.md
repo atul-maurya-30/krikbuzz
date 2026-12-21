@@ -37,24 +37,27 @@ npm start
 - `ENABLE_SIMULATOR`: Toggle simulator (`true` on primary instance only, `false` on replicas for G1)
 - `BALL_RETENTION_CYCLES`: Number of recent cycles kept in DB (default `3`, prevents Atlas M0 512 MB exhaustion over 41 days)
 - `MAX_REPLAY_BALLS`: Max balls returned per replay request (default `300`)
+- `ALLOWED_ORIGINS`: Optional comma-separated CORS allowlist for production cross-origin clients
 - `MONGODB_URI`: MongoDB Atlas connection string (free M0 stays online past 31 Jan; leave blank locally for `node:sqlite` fallback)
 - `MONGODB_DB_NAME`: Database name in MongoDB (default `krikbuzz`)
 - `REDIS_URL`: Optional Redis Pub/Sub URL for G1 multi-instance WS scaling
-- `GROQ_API_KEY` / `GROQ_MODEL`: Primary fast LLM (`qwen/qwen3.8-27b`)
-- `NVIDIA_API_KEY` / `NVIDIA_MODEL` / `NVIDIA_FAST_MODEL`: Optional NVIDIA NIM (Nemotron Ultra)
-- `GEMINI_API_KEY`: Optional Gemini fallback
+- `GROQ_API_KEY` / `GROQ_MODEL`: Primary LLM (`qwen/qwen3.8-27b` for Ask the Match)
+- `GROQ_COMMENTARY_MODEL` / `GROQ_MODERATION_MODEL` / `GROQ_SUMMARY_MODEL`: Dedicated Groq model pools (`openai/gpt-oss-20b`, `openai/gpt-oss-safeguard-20b`, `openai/gpt-oss-120b`) protecting free-tier 100 RPD limits
+- `COMMENTARY_LLM_MODE` / `COMMENTARY_DAILY_CAP`: Defaults to `events` / `40` (uses LLM on boundaries/wickets/no-balls up to 40/day; deterministic ball-only templates for other balls so Ask & Moderation never hit 429)
+- `NVIDIA_API_KEY` / `NVIDIA_MODEL` / `NVIDIA_FAST_MODEL`: Optional NVIDIA NIM (Nemotron Ultra) secondary provider
+- `GEMINI_API_KEY` / `GEMINI_MODEL`: Backup LLM failover (`gemini-3.5-flash-lite`)
 
 ## Feature Status
-- **M1 Auth & Roles**: Signup/login with Bearer JWT; `fan` & `admin` enforced server-side.
-- **M2 Live Feed**: Monotonic `seq`, legal-ball-only overs, cricket laws for wides/no-balls, `demo` simulator (2.5s / 5 overs).
+- **M1 Auth & Roles**: Signup/login with Bearer JWT; `fan` & `admin` enforced server-side; UI handles expired `401` sessions cleanly.
+- **M2 Live Feed**: Monotonic `seq`, legal-ball-only overs, cricket laws for wides/no-balls, `demo` simulator (2.5s / 5 overs), Innings 1 total & target displayed during Innings 2 chase.
 - **M3 Realtime & Replay**: `/ws?matchId=<id>&since=<seq>`, two-phase buffered replay (zero gaps/duplicates), `<1s` 50-client fan-out.
-- **M4 Predictions & Leaderboard**: Over-locked `0-5`, `6-10`, `11+` picks (1 per fan per over per cycle), 10/3/0 scoring, live leaderboard.
+- **M4 Predictions & Leaderboard**: Over-locked `0-5`, `6-10`, `11+` picks (1 per fan per over per cycle), 10/3/0 scoring, live all-time leaderboard, scored-over result banner, duplicate-submit UI guard.
 - **M5 Fan Chat**: Realtime chat, 5 msgs / 10s rate limit (`429`), fast local + AI moderation (`422`).
-- **M6 AI Features**: Non-blocking ball commentary + DB-grounded "Ask the Match" (with `<think>` stripping & prompt-injection defense).
-- **M7 Product Quality**: Mobile-first `kb-*` CSS design system, loading/empty/error states, ARIA labels, `44px` touch targets, `prefers-reduced-motion`.
-- **G1**: Redis Pub/Sub multi-instance WS fan-out + `ENABLE_SIMULATOR` leader flag.
-- **G2**: 3-highlight AI innings summary on innings completion.
-- **Bonus**: Offline PWA scorecard (`sw.js` + `kb_offline_demo`), Service Worker wicket notifications, Voice "Ask the Match" (Web Speech API).
+- **M6 AI Features**: Non-blocking ball commentary (`events` mode + grounded templates by default to preserve free Groq 100 RPD limits) + DB-grounded "Ask the Match" (with `<think>` stripping & prompt-injection defense + Gemini `gemini-3.5-flash-lite` backup).
+- **M7 Product Quality**: Mobile-first `kb-*` CSS design system, loading/empty/error states, ARIA labels, `44px` touch targets, `prefers-reduced-motion`, dismissible/auto-clearing error banner, `Escape`/Close on auth panel.
+- **G1**: Redis Pub/Sub multi-instance WS fan-out + `ENABLE_SIMULATOR` leader flag (not yet tested across 2 live instances).
+- **G2**: 3-highlight AI innings summary on innings completion (`openai/gpt-oss-120b`).
+- **Bonus**: Offline PWA scorecard (`sw.js` caches public `GET /api/matches` + `kb_offline_demo` + icons `192`/`512`), foreground Service Worker wicket notifications *(requires open tab; not background VAPID push)*, Voice "Ask the Match" (Web Speech API).
 
 ## Verification Commands
 ```bash

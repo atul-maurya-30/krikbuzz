@@ -2,10 +2,24 @@ import React, { useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { kbFetch } from '../api/kbClient.js';
 
-export function KbPredictions({ matchId, scoreboard, token, myPreds, setMyPreds, leaderboard, onNeedAuth }) {
+export function KbPredictions({
+  matchId,
+  scoreboard,
+  token,
+  myPreds,
+  setMyPreds,
+  leaderboard,
+  lastOverResult,
+  onNeedAuth,
+  onAuthExpired
+}) {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [busy, setBusy] = useState(false);
   const target = scoreboard.nextPredictable;
+  const alreadyPredicted = Boolean(
+    target && myPreds.some((p) => Number(p.innings) === target.innings && Number(p.over) === target.over)
+  );
 
   async function predict(bucket) {
     setMessage('');
@@ -14,11 +28,8 @@ export function KbPredictions({ matchId, scoreboard, token, myPreds, setMyPreds,
       onNeedAuth();
       return;
     }
-    if (!target) {
-      setIsError(true);
-      setMessage('No upcoming over is open for prediction right now.');
-      return;
-    }
+    if (!target || alreadyPredicted) return;
+    setBusy(true);
     try {
       const data = await kbFetch(`/api/matches/${matchId}/predictions`, {
         method: 'POST',
@@ -28,8 +39,14 @@ export function KbPredictions({ matchId, scoreboard, token, myPreds, setMyPreds,
       setMyPreds((prev) => [...prev, data.prediction]);
       setMessage(`Locked "${bucket}" for Innings ${target.innings}, Over ${target.over}.`);
     } catch (err) {
+      if (err.status === 401) {
+        onAuthExpired?.();
+        return;
+      }
       setIsError(true);
       setMessage(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -44,14 +61,30 @@ export function KbPredictions({ matchId, scoreboard, token, myPreds, setMyPreds,
         </div>
         <div className="kb-row kb-row--wrap">
           {['0-5', '6-10', '11+'].map((bucket) => (
-            <button key={bucket} type="button" className="kb-btn kb-btn--secondary" disabled={!target} onClick={() => predict(bucket)}>
+            <button
+              key={bucket}
+              type="button"
+              className="kb-btn kb-btn--secondary"
+              disabled={!target || busy || alreadyPredicted}
+              onClick={() => predict(bucket)}
+            >
               {bucket} runs
             </button>
           ))}
         </div>
+        {alreadyPredicted && (
+          <div className="kb-muted" style={{ marginTop: 8 }}>
+            Pick already locked for Innings {target.innings}, Over {target.over}.
+          </div>
+        )}
         {message && (
           <div className={`kb-alert ${isError ? 'kb-alert--error' : 'kb-alert--ok'}`} style={{ marginTop: 10 }} role="status">
             {message}
+          </div>
+        )}
+        {lastOverResult && (
+          <div className="kb-alert kb-alert--ok" style={{ marginTop: 10 }} role="status">
+            Scored Inn {lastOverResult.innings}, Over {lastOverResult.over}: <strong>{lastOverResult.overRuns} runs</strong> ({lastOverResult.actualBucket})
           </div>
         )}
       </div>

@@ -41,6 +41,7 @@ export const config = {
     fastModel: process.env.NVIDIA_FAST_MODEL || ''
   },
   gemini: {
-    apiKey: process.env.GEMINI_API_KEY || ''
+    apiKey: process.env.GEMINI_API_KEY || '',
+    model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
   }
 };

@@ -105,7 +105,7 @@ async function callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task =
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${config.gemini.apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.gemini.model}:generateContent?key=${config.gemini.apiKey}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -182,7 +182,7 @@ export async function generateBallCommentary(ball) {
     wicketType: ball.wicketType
   };
 
-  if (config.commentaryLlmMode !== 'off' && (config.nvidia.apiKey || config.gemini.apiKey || canCallCommentaryLLM(ball))) {
+  if (canCallCommentaryLLM(ball)) {
     const llmText = await callLLM(
       'You are a crisp live cricket commentator. Write ONE short exciting sentence using ONLY the provided ball JSON. Never invent match totals, weather, or stats not in the JSON.',
       JSON.stringify(ballFact),

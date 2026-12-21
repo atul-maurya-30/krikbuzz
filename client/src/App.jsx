@@ -20,13 +20,15 @@ function computeClientScoreboard(balls, match) {
         battingTeam: inn === 1 ? (match?.teamA || 'India') : (match?.teamB || 'Australia'),
         runs: 0,
         wickets: 0,
-        legalBalls: 0
+        legalBalls: 0,
+        overs: '0.0'
       });
     }
     const st = map.get(inn);
     st.runs += Number(ball.runs || 0) + Number(ball.extras || 0);
     if (ball.isWicket) st.wickets += 1;
     if (ball.isLegal !== false) st.legalBalls += 1;
+    st.overs = `${Math.floor(st.legalBalls / 6)}.${st.legalBalls % 6}`;
   }
   const list = Array.from(map.values()).sort((a, b) => a.innings - b.innings);
   const cur = list[list.length - 1] || {
@@ -34,7 +36,8 @@ function computeClientScoreboard(balls, match) {
     battingTeam: match?.teamA || 'India',
     runs: 0,
     wickets: 0,
-    legalBalls: 0
+    legalBalls: 0,
+    overs: '0.0'
   };
   const currentOver = Math.floor(cur.legalBalls / 6) + 1;
   const maxOvers = Number(match?.oversPerInnings || 5);
@@ -57,10 +60,10 @@ function computeClientScoreboard(balls, match) {
 
   return {
     ...cur,
-    overs: `${Math.floor(cur.legalBalls / 6)}.${cur.legalBalls % 6}`,
     runRate: cur.legalBalls > 0 ? ((cur.runs / cur.legalBalls) * 6).toFixed(2) : '0.00',
     currentOver,
-    nextPredictable
+    nextPredictable,
+    inningsList: list
   };
 }
 
@@ -69,6 +72,7 @@ export default function App() {
   const [match, setMatch] = useState(null);
   const [chat, setChat] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [lastOverResult, setLastOverResult] = useState(null);
   const [summaries, setSummaries] = useState([]);
   const [myPreds, setMyPreds] = useState([]);
   const [tab, setTab] = useState('feed');
@@ -76,8 +80,11 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [resetPendingBall, setResetPendingBall] = useState(false);
   const [error, setError] = useState('');
+  const [isOfflineNotice, setIsOfflineNotice] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [wicketAlerts, setWicketAlerts] = useState(false);
+  const [simBusy, setSimBusy] = useState(false);
+  const [adminStatus, setAdminStatus] = useState('');
 
   const [token, setToken] = useState(() => localStorage.getItem('kb_token') || '');
   const [user, setUser] = useState(() => {
@@ -89,14 +96,27 @@ export default function App() {
   const wicketAlertsRef = useRef(false);
   wicketAlertsRef.current = wicketAlerts;
 
+  const handleAuthExpired = useCallback(() => {
+    localStorage.removeItem('kb_token');
+    localStorage.removeItem('kb_user');
+    setToken('');
+    setUser(null);
+    setMyPreds([]);
+    setShowAuth(true);
+    setError('Session expired — please sign in again.');
+    setIsOfflineNotice(false);
+  }, []);
+
   const refreshMyPredictions = useCallback(() => {
     if (!tokenRef.current) return;
     kbFetch(`/api/matches/${matchId}/predictions/mine`, { token: tokenRef.current })
       .then((d) => setMyPreds(d.predictions || []))
-      .catch(() => {});
-  }, [matchId]);
+      .catch((err) => {
+        if (err.status === 401) handleAuthExpired();
+      });
+  }, [matchId, handleAuthExpired]);
 
-  const { balls, wsStatus } = useKbMatchStream({
+  const { balls, wsStatus, setBalls } = useKbMatchStream({
     matchId,
     initialCycle: match?.currentCycle || 1,
     ready: hydrated,
@@ -104,8 +124,16 @@ export default function App() {
     onChat: (msg) => {
       setChat((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg]));
     },
-    onLeaderboard: (lb) => {
-      setLeaderboard(lb);
+    onLeaderboard: (msg) => {
+      setLeaderboard(msg.leaderboard || []);
+      if (msg.over && msg.actualBucket) {
+        setLastOverResult({
+          innings: msg.innings,
+          over: msg.over,
+          overRuns: msg.overRuns,
+          actualBucket: msg.actualBucket
+        });
+      }
       refreshMyPredictions();
     },
     onSummary: (item) => {
@@ -114,10 +142,28 @@ export default function App() {
     onCycleReset: () => {
       setSummaries([]);
       setMyPreds([]);
+      setLastOverResult(null);
       setResetPendingBall(true);
       localStorage.removeItem(`kb_offline_${matchId}`);
+    },
+    onReconnect: () => {
+      kbFetch(`/api/matches/${matchId}/balls?since=0`)
+        .then((d) => {
+          const fresh = d.balls || [];
+          if (fresh.length === 0) return;
+          const bySeq = new Map(fresh.map((b) => [b.seq, b]));
+          setBalls((prev) => prev.map((b) => (bySeq.has(b.seq) && bySeq.get(b.seq).commentary ? { ...b, commentary: bySeq.get(b.seq).commentary } : b)));
+        })
+        .catch(() => {});
     }
   });
+
+  useEffect(() => {
+    if (wsStatus === 'live' && isOfflineNotice) {
+      setError('');
+      setIsOfflineNotice(false);
+    }
+  }, [wsStatus, isOfflineNotice]);
 
   useEffect(() => {
     if (balls.length > 0 && resetPendingBall) {
@@ -161,7 +207,10 @@ export default function App() {
         setSummaries(sData.summaries || []);
       })
       .catch(() => {
-        if (active) setError('Offline mode — showing cached scorecard if available.');
+        if (active) {
+          setError('Offline mode — showing cached scorecard if available.');
+          setIsOfflineNotice(true);
+        }
       })
       .finally(() => {
         if (active) {
@@ -186,6 +235,8 @@ export default function App() {
     setToken(newToken);
     setUser(newUser);
     setShowAuth(false);
+    setError('');
+    setIsOfflineNotice(false);
   }
 
   function handleLogout() {
@@ -198,6 +249,7 @@ export default function App() {
   async function toggleWicketAlerts() {
     if (!('Notification' in window)) {
       setError('Browser notifications are not supported on this device/browser.');
+      setIsOfflineNotice(false);
       return;
     }
     if (!wicketAlerts) {
@@ -207,6 +259,7 @@ export default function App() {
         setError('');
       } else {
         setError('Notification permission was denied.');
+        setIsOfflineNotice(false);
       }
     } else {
       setWicketAlerts(false);
@@ -214,10 +267,21 @@ export default function App() {
   }
 
   async function handleSimulate(action) {
+    setSimBusy(true);
+    setAdminStatus('');
     try {
-      await kbFetch(`/api/matches/${matchId}/simulate`, { method: 'POST', token, body: { action } });
+      const data = await kbFetch(`/api/matches/${matchId}/simulate`, { method: 'POST', token, body: { action } });
+      setAdminStatus(`Status: ${data.status}`);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (err.status === 401) {
+        handleAuthExpired();
+      } else {
+        setError(err.message);
+        setIsOfflineNotice(false);
+      }
+    } finally {
+      setSimBusy(false);
     }
   }
 
@@ -232,10 +296,30 @@ export default function App() {
         onToggleAuth={() => setShowAuth((v) => !v)}
       />
 
-      {error && <div className="kb-alert kb-alert--error" role="alert">{error}</div>}
-      {showAuth && <KbAuthPanel onAuthSuccess={handleAuthSuccess} />}
+      {error && (
+        <div className="kb-alert kb-alert--error kb-row kb-row--between" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="kb-alert__close"
+            onClick={() => { setError(''); setIsOfflineNotice(false); }}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {showAuth && <KbAuthPanel onAuthSuccess={handleAuthSuccess} onClose={() => setShowAuth(false)} />}
 
-      <KbScoreboard match={match} scoreboard={scoreboard} loading={loading} user={user} onSimulate={handleSimulate} />
+      <KbScoreboard
+        match={match}
+        scoreboard={scoreboard}
+        loading={loading}
+        user={user}
+        onSimulate={handleSimulate}
+        simBusy={simBusy}
+        adminStatus={adminStatus}
+      />
 
       <nav className="kb-tabs" aria-label="Match Sections">
         {[
@@ -259,10 +343,21 @@ export default function App() {
           myPreds={myPreds}
           setMyPreds={setMyPreds}
           leaderboard={leaderboard}
+          lastOverResult={lastOverResult}
           onNeedAuth={() => setShowAuth(true)}
+          onAuthExpired={handleAuthExpired}
         />
       )}
-      {tab === 'chat' && <KbFanChat matchId={matchId} messages={chat} token={token} onNeedAuth={() => setShowAuth(true)} />}
+      {tab === 'chat' && (
+        <KbFanChat
+          matchId={matchId}
+          messages={chat}
+          loading={loading}
+          token={token}
+          onNeedAuth={() => setShowAuth(true)}
+          onAuthExpired={handleAuthExpired}
+        />
+      )}
       {tab === 'ask' && <KbAskMatch matchId={matchId} />}
 
       <footer className="kb-footer">

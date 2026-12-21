@@ -5,6 +5,7 @@ import { kbFetch } from '../api/kbClient.js';
 export function KbAskMatch({ matchId }) {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const recRef = useRef(null);
@@ -15,6 +16,7 @@ export function KbAskMatch({ matchId }) {
     if (!q) return;
     setBusy(true);
     setAnswer('');
+    setError('');
     try {
       const data = await kbFetch(`/api/matches/${matchId}/ask`, {
         method: 'POST',
@@ -22,7 +24,7 @@ export function KbAskMatch({ matchId }) {
       });
       setAnswer(data.answer);
     } catch (err) {
-      setAnswer(err.message);
+      setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -35,12 +37,13 @@ export function KbAskMatch({ matchId }) {
     }
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setAnswer('Voice recognition is not supported in this browser.');
+      setError('Voice recognition is not supported in this browser.');
       return;
     }
     const rec = new SpeechRec();
     recRef.current = rec;
     rec.lang = 'en-IN';
+    setError('');
     setListening(true);
     rec.onresult = (evt) => {
       const transcript = evt.results[0][0].transcript;
@@ -64,6 +67,7 @@ export function KbAskMatch({ matchId }) {
         <input
           className="kb-input"
           placeholder="Ask about the match..."
+          maxLength={300}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           aria-label="Ask the match question"
@@ -72,8 +76,9 @@ export function KbAskMatch({ matchId }) {
           type="button"
           className={`kb-btn kb-btn--secondary ${listening ? 'kb-ask__mic--listening' : ''}`}
           onClick={startVoice}
-          aria-label="Voice Ask the Match"
-          title="Voice Ask"
+          aria-label={listening ? 'Stop voice input' : 'Voice Ask the Match'}
+          aria-pressed={listening}
+          title={listening ? 'Listening... click to stop' : 'Voice Ask'}
         >
           <Mic size={16} aria-hidden="true" />
         </button>
@@ -81,6 +86,8 @@ export function KbAskMatch({ matchId }) {
           {busy ? '...' : 'Ask'}
         </button>
       </form>
+      {error && <div className="kb-alert kb-alert--error" role="alert">{error}</div>}
+      {listening && <div className="kb-muted" role="status">Listening...</div>}
       {answer && (
         <div className="kb-summary" style={{ marginBottom: 0 }} role="status">
           {answer}

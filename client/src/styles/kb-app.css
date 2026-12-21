@@ -304,6 +304,18 @@ select:focus-visible {
   color: #86efac;
 }
 
+.kb-alert__close {
+  background: transparent;
+  color: inherit;
+  border: none;
+  font-size: 1.2rem;
+  line-height: 1;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
+  border-radius: var(--kb-radius-sm);
+}
+
 .kb-chat__log {
   max-height: 280px;
   overflow-y: auto;
