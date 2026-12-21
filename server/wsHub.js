@@ -140,13 +140,22 @@ export function attachWebSocketServer(httpServer, { replayFetcher = getBallsSinc
     });
 
     try {
-      const missed = await replayFetcher(matchId, sinceSeq);
-      for (const ball of missed) {
+      const maxBatches = sinceSeq > 0 ? 5 : 1;
+      let cursor = sinceSeq;
+      for (let batch = 0; batch < maxBatches; batch += 1) {
         if (ws.readyState !== 1) break;
-        if (ball.seq > state.lastSentSeq) {
-          ws.send(JSON.stringify({ type: 'ball', ...ball }));
-          state.lastSentSeq = ball.seq;
+        const missed = await replayFetcher(matchId, cursor);
+        if (missed.length === 0) break;
+        for (const ball of missed) {
+          if (ws.readyState !== 1) break;
+          if (ball.seq > state.lastSentSeq) {
+            ws.send(JSON.stringify({ type: 'ball', ...ball }));
+            state.lastSentSeq = ball.seq;
+          }
         }
+        const batchLast = missed[missed.length - 1]?.seq;
+        if (missed.length < config.maxReplayBalls || !batchLast || batchLast <= cursor) break;
+        cursor = batchLast;
       }
 
       for (const msg of state.pending) {

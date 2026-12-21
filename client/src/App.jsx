@@ -8,6 +8,7 @@ import { KbTopbar } from './components/KbTopbar.jsx';
 import { KbAuthModal } from './components/KbAuthModal.jsx';
 import { KbScoreboard } from './components/KbScoreboard.jsx';
 import { KbBallFeed } from './components/KbBallFeed.jsx';
+import { KbFullScorecard } from './components/KbFullScorecard.jsx';
 import { KbPredictions } from './components/KbPredictions.jsx';
 import { KbFanChat } from './components/KbFanChat.jsx';
 import { KbAskMatch } from './components/KbAskMatch.jsx';
@@ -257,6 +258,7 @@ export default function App() {
         />
 
         {tab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} />}
+        {tab === 'scorecard' && <KbFullScorecard view={view} />}
         {tab === 'predictions' && (
           <KbPredictions
             matchId={matchId}

@@ -58,6 +58,17 @@ function markCooldown(bucket, ms = 15_000) {
   cooldownUntil.set(bucket, Date.now() + ms);
 }
 
+function getRetryCooldownMs(res) {
+  const retryAfter = Number(res.headers.get('retry-after'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter * 1000, 60 * 60_000);
+  }
+  if (res.headers.get('x-ratelimit-remaining-requests') === '0') {
+    return 10 * 60_000;
+  }
+  return 15_000;
+}
+
 async function callOpenAICompatible({ provider, task = 'default', baseUrl, apiKey, model, systemPrompt, userPrompt, maxTokens, timeoutMs }) {
   const bucket = `${provider}:${task}`;
   if (!apiKey || isCoolingDown(bucket)) return null;
@@ -84,7 +95,7 @@ async function callOpenAICompatible({ provider, task = 'default', baseUrl, apiKe
       signal: controller.signal
     });
     if (res.status === 429) {
-      markCooldown(bucket);
+      markCooldown(bucket, getRetryCooldownMs(res));
       return null;
     }
     if (!res.ok) return null;
@@ -116,7 +127,7 @@ async function callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task =
       signal: controller.signal
     });
     if (res.status === 429) {
-      markCooldown(bucket);
+      markCooldown(bucket, getRetryCooldownMs(res));
       return null;
     }
     if (!res.ok) return null;

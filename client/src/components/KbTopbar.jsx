@@ -3,6 +3,7 @@ import { Bell, LogIn, Shield, User } from 'lucide-react';
 
 const TABS = [
   { id: 'commentary', label: 'Commentary' },
+  { id: 'scorecard', label: 'Scorecard' },
   { id: 'predictions', label: 'Predictions' },
   { id: 'chat', label: 'Fan Chat' },
   { id: 'ask', label: 'Ask AI' },

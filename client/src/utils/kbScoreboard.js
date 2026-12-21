@@ -12,54 +12,23 @@ export function formatOvers(legalBalls) {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 }
 
-export function computeMatchView(balls, match) {
-  const maxOvers = Number(match?.oversPerInnings || 5);
-  const inningsMap = new Map();
-
-  for (const ball of balls) {
-    const inn = Number(ball.innings || 1);
-    if (!inningsMap.has(inn)) {
-      inningsMap.set(inn, {
-        innings: inn,
-        battingTeam: inn === 1 ? (match?.teamA || 'India') : (match?.teamB || 'Australia'),
-        runs: 0,
-        wickets: 0,
-        legalBalls: 0,
-        overs: '0.0',
-        balls: []
-      });
-    }
-    const st = inningsMap.get(inn);
-    st.runs += Number(ball.runs || 0) + Number(ball.extras || 0);
-    if (ball.isWicket) st.wickets += 1;
-    if (ball.isLegal !== false) st.legalBalls += 1;
-    st.overs = formatOvers(st.legalBalls);
-    st.balls.push(ball);
-  }
-
-  const inningsList = Array.from(inningsMap.values()).sort((a, b) => a.innings - b.innings);
-  const cur = inningsList[inningsList.length - 1] || {
-    innings: 1,
-    battingTeam: match?.teamA || 'India',
-    runs: 0,
-    wickets: 0,
-    legalBalls: 0,
-    overs: '0.0',
-    balls: []
-  };
-
-  // Derive batter & bowler stats strictly from the active innings balls
+function computeInningsBreakdown(innBalls) {
   const battersMap = new Map();
   const bowlersMap = new Map();
   const overRunsByBowler = new Map();
   const activeBattersOrder = [];
+  const extras = { total: 0, wides: 0, noballs: 0 };
 
-  for (const ball of cur.balls) {
-    const totalRuns = Number(ball.runs || 0) + Number(ball.extras || 0);
+  for (const ball of innBalls) {
+    const extraRuns = Number(ball.extras || 0);
+    const totalRuns = Number(ball.runs || 0) + extraRuns;
+    extras.total += extraRuns;
+    if (ball.extraType === 'wide') extras.wides += extraRuns || 1;
+    if (ball.extraType === 'noball') extras.noballs += extraRuns || 1;
 
     if (ball.batsman) {
       if (!battersMap.has(ball.batsman)) {
-        battersMap.set(ball.batsman, { name: ball.batsman, runs: 0, balls: 0, fours: 0, sixes: 0, out: false });
+        battersMap.set(ball.batsman, { name: ball.batsman, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, wicketType: null });
         activeBattersOrder.push(ball.batsman);
       }
       const b = battersMap.get(ball.batsman);
@@ -67,7 +36,10 @@ export function computeMatchView(balls, match) {
       if (ball.extraType !== 'wide') b.balls += 1;
       if (ball.runs === 4) b.fours += 1;
       if (ball.runs === 6) b.sixes += 1;
-      if (ball.isWicket) b.out = true;
+      if (ball.isWicket) {
+        b.out = true;
+        b.wicketType = ball.wicketType || 'out';
+      }
     }
 
     if (ball.bowler) {
@@ -95,6 +67,72 @@ export function computeMatchView(balls, match) {
       if (bw) bw.maidens += 1;
     }
   }
+
+  return {
+    batters: activeBattersOrder.map((name) => battersMap.get(name)),
+    bowlers: Array.from(bowlersMap.values()),
+    battersMap,
+    bowlersMap,
+    activeBattersOrder,
+    extras
+  };
+}
+
+export function computeMatchView(balls, match) {
+  const maxOvers = Number(match?.oversPerInnings || 5);
+  const inningsMap = new Map();
+
+  for (const ball of balls) {
+    const inn = Number(ball.innings || 1);
+    if (!inningsMap.has(inn)) {
+      inningsMap.set(inn, {
+        innings: inn,
+        battingTeam: inn === 1 ? (match?.teamA || 'India') : (match?.teamB || 'Australia'),
+        runs: 0,
+        wickets: 0,
+        legalBalls: 0,
+        overs: '0.0',
+        balls: []
+      });
+    }
+    const st = inningsMap.get(inn);
+    st.runs += Number(ball.runs || 0) + Number(ball.extras || 0);
+    if (ball.isWicket) st.wickets += 1;
+    if (ball.isLegal !== false) st.legalBalls += 1;
+    st.overs = formatOvers(st.legalBalls);
+    st.balls.push(ball);
+  }
+
+  const rawInningsList = Array.from(inningsMap.values()).sort((a, b) => a.innings - b.innings);
+  const inningsList = rawInningsList.map((st) => {
+    const bd = computeInningsBreakdown(st.balls);
+    const rr = st.legalBalls > 0 ? ((st.runs / st.legalBalls) * 6).toFixed(2) : '0.00';
+    return {
+      innings: st.innings,
+      battingTeam: st.battingTeam,
+      runs: st.runs,
+      wickets: st.wickets,
+      legalBalls: st.legalBalls,
+      overs: st.overs,
+      runRate: rr,
+      batters: bd.batters,
+      bowlers: bd.bowlers,
+      extras: bd.extras
+    };
+  });
+
+  const cur = rawInningsList[rawInningsList.length - 1] || {
+    innings: 1,
+    battingTeam: match?.teamA || 'India',
+    runs: 0,
+    wickets: 0,
+    legalBalls: 0,
+    overs: '0.0',
+    balls: []
+  };
+
+  // Derive current striker, non-striker, and bowler strictly from the active innings balls
+  const { battersMap, bowlersMap, activeBattersOrder } = computeInningsBreakdown(cur.balls);
 
   const lastBall = cur.balls[cur.balls.length - 1] || null;
   const notOutBatters = activeBattersOrder
