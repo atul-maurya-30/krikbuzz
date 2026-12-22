@@ -27,7 +27,46 @@ const TEAM_B_BATSMEN = [
 ];
 const TEAM_A_BOWLERS = ['Jasprit Bumrah', 'Arshdeep Singh', 'Kuldeep Yadav', 'Hardik Pandya'];
 const TEAM_B_BOWLERS = ['Pat Cummins', 'Mitchell Starc', 'Adam Zampa', 'Josh Hazlewood'];
+const SPIN_BOWLERS = new Set(['Kuldeep Yadav', 'Adam Zampa']);
 const WICKET_TYPES = ['caught', 'bowled', 'lbw', 'run out'];
+
+function pickInRange(min, max, rand) {
+  const r = typeof rand === 'number' ? rand : Math.random();
+  return Math.round(min + r * (max - min));
+}
+
+export function getNextBallDelayMs(
+  ball,
+  { realisticPace = config.realisticPace, maxIntervalMs = config.simulatorIntervalMs, rand } = {}
+) {
+  if (!ball) return realisticPace ? 6000 : Math.min(2000, maxIntervalMs);
+
+  const isSpin = SPIN_BOWLERS.has(ball.bowler);
+  const isOverComplete = ball.isLegal !== false && ball.ballInOver === 6;
+  const r = typeof rand === 'number' ? rand : Math.random();
+
+  let delay;
+  if (ball.isWicket) {
+    const isDrsReview = r < 0.3;
+    delay = realisticPace
+      ? (isDrsReview ? pickInRange(18_000, 22_000, r) : pickInRange(15_000, 18_000, r))
+      : (isDrsReview ? 2950 : pickInRange(2800, 2900, r));
+  } else if (ball.runs === 6) {
+    delay = realisticPace ? pickInRange(11_000, 13_000, r) : pickInRange(2550, 2750, r);
+  } else if (ball.runs === 4) {
+    delay = realisticPace ? pickInRange(9500, 11_000, r) : pickInRange(2250, 2450, r);
+  } else if (isOverComplete) {
+    delay = realisticPace ? 12_000 : pickInRange(2700, 2850, r);
+  } else if (ball.extraType || ball.runs === 2) {
+    delay = realisticPace ? pickInRange(9000, 10_000, r) : pickInRange(2050, 2250, r);
+  } else if (isSpin) {
+    delay = realisticPace ? pickInRange(5000, 6000, r) : pickInRange(1250, 1500, r);
+  } else {
+    delay = realisticPace ? pickInRange(8000, 9000, r) : pickInRange(1750, 2050, r);
+  }
+
+  return realisticPace ? delay : Math.min(delay, maxIntervalMs);
+}
 
 const timers = new Map();
 const matchQueues = new Map();
@@ -246,17 +285,35 @@ export function stepSimulation(matchId = 'demo', forcedOutcome = null) {
 
 export function startSimulator(matchId = 'demo', intervalMs = config.simulatorIntervalMs) {
   if (timers.has(matchId)) return;
-  const id = setInterval(() => {
-    stepSimulation(matchId).catch((err) => console.error('[Simulator]', err.message));
-  }, intervalMs);
-  timers.set(matchId, id);
-  console.log(`[Simulator] Running "${matchId}" every ${intervalMs}ms`);
+
+  function schedule(delayMs) {
+    const id = setTimeout(async () => {
+      if (!timers.has(matchId)) return;
+      let nextDelay = intervalMs;
+      try {
+        const savedBall = await stepSimulation(matchId);
+        nextDelay = getNextBallDelayMs(savedBall, {
+          realisticPace: config.realisticPace,
+          maxIntervalMs: intervalMs
+        });
+      } catch (err) {
+        console.error('[Simulator]', err.message);
+      }
+      if (timers.has(matchId)) {
+        schedule(nextDelay);
+      }
+    }, delayMs);
+    timers.set(matchId, id);
+  }
+
+  schedule(Math.min(1500, intervalMs));
+  console.log(`[Simulator] Running "${matchId}" (variable pace, max ${intervalMs}ms, realistic=${config.realisticPace})`);
 }
 
 export function stopSimulator(matchId = 'demo') {
   const id = timers.get(matchId);
   if (id) {
-    clearInterval(id);
+    clearTimeout(id);
     timers.delete(matchId);
   }
 }

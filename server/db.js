@@ -172,7 +172,8 @@ export async function closeDb() {
 }
 
 async function seedDefaults() {
-  if (!(await getMatchById('demo'))) {
+  const existingDemo = await getMatchById('demo');
+  if (!existingDemo) {
     if (useMongo) {
       await db.collection('matches').updateOne(
         { id: 'demo' },
@@ -196,6 +197,15 @@ async function seedDefaults() {
         `INSERT OR IGNORE INTO matches (id, title, team_a, team_b, overs_per_innings, status, current_cycle, last_seq)
          VALUES ('demo', 'IND vs AUS · T20 Live Demo', 'India', 'Australia', ?, 'live', 1, 0)`
       ).run(config.demoOversPerInnings);
+    }
+  } else if (existingDemo.oversPerInnings !== config.demoOversPerInnings) {
+    if (useMongo) {
+      await db.collection('matches').updateOne(
+        { id: 'demo' },
+        { $set: { overs_per_innings: config.demoOversPerInnings } }
+      );
+    } else {
+      sqlite.prepare('UPDATE matches SET overs_per_innings = ? WHERE id = ?').run(config.demoOversPerInnings, 'demo');
     }
   }
 

@@ -17,8 +17,9 @@ export const config = {
   ballRetentionCycles: Math.max(1, Number(process.env.BALL_RETENTION_CYCLES || 3)),
   maxReplayBalls: Math.max(50, Number(process.env.MAX_REPLAY_BALLS || 300)),
   redisUrl: process.env.REDIS_URL || '',
-  demoOversPerInnings: Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 5)),
-  simulatorIntervalMs: Math.max(500, Number(process.env.SIMULATOR_INTERVAL_MS || 2500)),
+  demoOversPerInnings: Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 10)),
+  simulatorIntervalMs: Math.max(500, Number(process.env.SIMULATOR_INTERVAL_MS || 2950)),
+  realisticPace: process.env.REALISTIC_PACE === 'true',
   enableSimulator: process.env.ENABLE_SIMULATOR !== 'false',
   allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
     .split(',')

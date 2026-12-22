@@ -180,6 +180,30 @@ export function computeMatchView(balls, match) {
 
   const runRateNum = cur.legalBalls > 0 ? (cur.runs / cur.legalBalls) * 6 : 0;
   const projectedScore = Math.round(runRateNum * maxOvers);
+  const spinBowlers = new Set(['Kuldeep Yadav', 'Adam Zampa']);
+
+  let lastEventStatus = 'Waiting for first delivery...';
+  if (lastBall) {
+    if (lastBall.isWicket) {
+      lastEventStatus = lastBall.wicketType === 'lbw' || lastBall.wicketType === 'caught'
+        ? 'Wicket! Umpire review & new batter coming in...'
+        : 'Wicket! New batter walking to the crease...';
+    } else if (lastBall.runs === 6) {
+      lastEventStatus = 'Six! Retrieving ball from the crowd...';
+    } else if (lastBall.runs === 4) {
+      lastEventStatus = 'Boundary! Returning ball from the rope...';
+    } else if (lastBall.isLegal !== false && lastBall.ballInOver === 6) {
+      lastEventStatus = 'Over complete · Changing ends (Stop Clock)';
+    } else if (lastBall.extraType === 'noball') {
+      lastEventStatus = 'No-ball! Free hit coming up...';
+    } else if (lastBall.extraType === 'wide') {
+      lastEventStatus = 'Wide ball · Reloading delivery...';
+    } else if (spinBowlers.has(lastBall.bowler)) {
+      lastEventStatus = 'Spin attack · Quick turnaround...';
+    } else {
+      lastEventStatus = 'Bowler walking back to the mark...';
+    }
+  }
 
   return {
     innings: cur.innings,
@@ -200,6 +224,7 @@ export function computeMatchView(balls, match) {
     nonStriker,
     currentBowler,
     inningsList,
-    latestSeq: lastBall?.seq || 0
+    latestSeq: lastBall?.seq || 0,
+    lastEventStatus
   };
 }

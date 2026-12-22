@@ -82,10 +82,13 @@ export default function App() {
       refreshMyPredictions();
     },
     onSummary: (item) => {
-      setSummaries((prev) => [...prev.filter((s) => s.innings !== item.innings), item]);
+      setSummaries((prev) => [
+        ...prev.filter((s) => !s.previous && s.innings !== item.innings),
+        { ...item, previous: false }
+      ]);
     },
     onCycleReset: () => {
-      setSummaries([]);
+      setSummaries((prev) => prev.map((s) => ({ ...s, previous: true })));
       setMyPreds([]);
       setLastOverResult(null);
       setResetPendingBall(true);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeScoreboard, getBucket, scorePrediction } from '../server/cricket.js';
+import { getNextBallDelayMs } from '../server/simulator.js';
 
 test('computeScoreboard handles wides, no-balls, and legal-ball-only overs', () => {
   const balls = [
@@ -52,4 +53,20 @@ test('nextPredictable allows Over 2 right after Over 1 ends and never emits Over
   ];
   const inOver5 = computeScoreboard(over5Started, { oversPerInnings: 5 });
   assert.deepEqual(inOver5.nextPredictable, { innings: 2, over: 1 });
+});
+
+test('getNextBallDelayMs applies ICC-scaled variable pacing within <= 2950ms in spec-safe mode', () => {
+  const spinDot = getNextBallDelayMs({ bowler: 'Kuldeep Yadav', runs: 0, isWicket: false, isLegal: true, ballInOver: 2 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.5 });
+  const paceDot = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 0, isWicket: false, isLegal: true, ballInOver: 2 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.5 });
+  const four = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 4, isWicket: false, isLegal: true, ballInOver: 2 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.5 });
+  const six = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 6, isWicket: false, isLegal: true, ballInOver: 2 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.5 });
+  const overEnd = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 1, isWicket: false, isLegal: true, ballInOver: 6 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.5 });
+  const wicketDrs = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 0, isWicket: true, isLegal: true, ballInOver: 3 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.1 });
+
+  assert.ok(spinDot < paceDot && paceDot < four && four < six && six < overEnd && overEnd <= wicketDrs);
+  assert.ok([spinDot, paceDot, four, six, overEnd, wicketDrs].every((ms) => ms <= 2950));
+
+  const realSix = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 6, isWicket: false, isLegal: true, ballInOver: 2 }, { realisticPace: true, rand: 0.5 });
+  const realDrs = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 0, isWicket: true, isLegal: true, ballInOver: 3 }, { realisticPace: true, rand: 0.1 });
+  assert.ok(realSix >= 11_000 && realDrs >= 18_000);
 });

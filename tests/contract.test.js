@@ -23,6 +23,7 @@ test.before(async () => {
   process.env.GEMINI_API_KEY = '';
   process.env.REDIS_URL = '';
   process.env.NODE_ENV = 'test';
+  process.env.DEMO_OVERS_PER_INNINGS = '5';
   process.env.BALL_RETENTION_CYCLES = '2';
 
   const indexMod = await import('../server/index.js');

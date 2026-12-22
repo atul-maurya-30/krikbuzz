@@ -17,11 +17,11 @@ export function KbBallFeed({ balls, summaries }) {
       {summaries.map((s) => {
         const bullets = splitBullets(s.summary);
         return (
-          <div key={s.innings} className="kb-summary" role="region" aria-label={`Innings ${s.innings} AI Summary`}>
+          <div key={`${s.previous ? 'prev-' : ''}${s.innings}`} className="kb-summary" role="region" aria-label={`Innings ${s.innings} AI Summary`}>
             <div className="kb-summary__head">
               <h2 className="kb-summary__title">
                 <Sparkles size={15} aria-hidden="true" />
-                Innings {s.innings} Summary
+                {s.previous ? `Previous Match · Innings ${s.innings} Summary` : `Innings ${s.innings} Summary`}
               </h2>
             </div>
             <ul className="kb-summary__list">

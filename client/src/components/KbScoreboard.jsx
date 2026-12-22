@@ -49,6 +49,11 @@ export function KbScoreboard({
                 {firstInnings.battingTeam}: {firstInnings.runs}/{firstInnings.wickets} ({firstInnings.overs} ov) · Target: {firstInnings.runs + 1}
               </div>
             )}
+            {view.lastEventStatus && (
+              <div className="kb-muted" style={{ width: '100%' }} aria-live="polite">
+                {view.lastEventStatus}
+              </div>
+            )}
           </div>
 
           <div className="kb-stats-grid">
