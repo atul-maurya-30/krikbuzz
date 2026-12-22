@@ -530,7 +530,7 @@ export default function App() {
           </div>
 
           {/* STICKY RIGHT RAIL (4/12 desktop only) */}
-          <aside className="kb-rail kb-desktop-only" aria-label="Predictions, Chat, Ask AI, and Leaderboard">
+          <aside className="kb-rail kb-desktop-only" aria-label="Predictions, Fan Chat, and Leaderboard">
             {predictionCard}
 
             <div className="kb-card">
@@ -583,7 +583,7 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Floating Ask AI Button & Popover Drawer */}
+      {/* Floating Ask the Match Button & Full-Screen Drawer */}
       <div className="kb-ai-fab-wrap">
         {isAiOpen && (
           <div className="kb-ai-drawer">
@@ -595,10 +595,10 @@ export default function App() {
           className="kb-ai-fab"
           onClick={() => setIsAiOpen((prev) => !prev)}
           aria-expanded={isAiOpen}
-          aria-label="Toggle Ask AI analyst"
+          aria-label="Open Ask the Match"
         >
           <Sparkles size={16} aria-hidden="true" />
-          <span>Ask AI</span>
+          <span>Ask the Match</span>
         </button>
       </div>
 

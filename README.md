@@ -11,13 +11,13 @@ The server runs a continuous ball simulator for match `demo` (20 overs per innin
 
 Ball pacing uses ICC-scaled variable timing between `2400` and `2950` ms (`realisticPace: false` by default in `server/config.js`), meeting the problem statement's ≤3 second simulator cadence while still giving boundaries, wickets, and over breaks slightly longer pauses than routine deliveries.
 
-Seven tabs sit below the sticky scoreboard.
+On desktop, `Commentary`, `Scorecard`, and `News` sit in the sticky emerald header while `Predictions`, `Fan Chat`, and `Leaderboard` stay in the right rail; on mobile, a fixed bottom bar switches between `Live`, `Predict`, `Chat`, and `News`. A floating `Ask the Match` button opens the full-screen Q&A drawer from anywhere.
 
 - Commentary shows the latest 40 deliveries with non-blocking 2-sentence broadcast commentary, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
 - Scorecard builds full batting cards, dismissal status, extras, totals, and bowling figures directly from the match ball stream, followed by both teams' Playing XI squads (India and Australia).
 - Predictions lets signed-in fans pick `0-5`, `6-10`, or `11+` runs for the next over. An over locks as soon as any ball in it exists, duplicate picks return `409`, and completed overs auto-score (`10` exact, `3` adjacent, `0` opposite).
 - Fan Chat broadcasts messages in real time with a 5-message per 10-second sliding rate limit (`429`) and local plus LLM abuse moderation (`422`).
-- Ask AI answers questions using only the database-computed scoreboard JSON (`POST /api/matches/:id/ask`), refuses questions the recorded data cannot answer, strips any `<think>` blocks, and supports browser voice input through the Web Speech API.
+- Ask the Match answers questions using only the database-computed scoreboard JSON (`POST /api/matches/:id/ask`), refuses questions the recorded data cannot answer, strips any `<think>` blocks, and supports browser voice input through the Web Speech API.
 - Leaderboard displays all-time rankings (`Rank`, `Fan`, `Exact Hits`, `Points`), updated over WebSocket after each scored over.
 - News displays real cricket headlines fetched legally from official public RSS feeds (`GET /api/news`, BBC Sport Cricket primary with ESPNcricinfo failover, cached 15 minutes).
 - World Live displays cached real cricket match scores and completed innings scorecards from the configured data API without exposing a provider key in the browser. The required demo scoreboard remains on its own sequenced simulator stream.
@@ -43,7 +43,7 @@ AI calls go to Groq using dedicated per-task model pools (`qwen/qwen3.8-27b` for
 - `POST /api/matches/:id/chat` accepts `{ text }` and returns `201 { message }` (`400`, `401`, `404`, `422` abusive, `429` rate limited).
 - `POST /api/matches/:id/ask` accepts `{ question }` and returns `200 { answer }` (`400`, `404`, `429`).
 - `POST /api/matches/:id/simulate` is admin only and returns `200` (`400`, `401`, `403` for `fan`, `404`).
-- `GET /api/live/matches` returns cached external match summaries; `GET /api/live/matches/:matchId` returns cached match state and a completed scorecard when available. `GET /api/live/health` exposes server-side quota and polling state.
+- `GET /api/live/matches` returns cached external match summaries; `GET /api/live/matches/:matchId` returns cached match state and a completed scorecard when available. `GET /api/live/health` exposes server-side quota and polling state. When `/api/live/matches` is empty or unavailable, the client automatically falls back to `GET /api/live-scores` (zero-key official ESPNcricinfo RSS).
 
 ## Local setup
 

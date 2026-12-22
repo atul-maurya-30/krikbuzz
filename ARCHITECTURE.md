@@ -7,7 +7,7 @@ flowchart TB
     Client["Mobile-First React PWA\n(kb-* CSS + sw.js + localStorage)"]
     API["Express REST API (/api/*)"]
     WS["WebSocket Hub (/ws?matchId&since)\nTwo-Phase Replay + 30s Heartbeat"]
-    SIM["Ball Simulator (demo: 5-22s / 10 overs)\nAtomic last_seq + current_cycle"]
+    SIM["Ball Simulator (demo: 2.4-2.95s / 20 overs)\nAtomic last_seq + current_cycle + Redis lease"]
     DB[("MongoDB Atlas (prod)\nSQLite node:sqlite (localhost)")]
     REDIS[("Redis Pub/Sub (G1)\nkrikbuzz:broadcast")]
     RSS["Official RSS Feeds\n(BBC Sport -> ESPNcricinfo, 15m cache)"]
@@ -21,7 +21,7 @@ flowchart TB
     SIM -->|Immediate <1s publish| WS
     WS <-->|Pub/Sub| REDIS
     API <--> DB
-    API -->|GET /api/news| RSS
+    API -->|GET /api/news & /api/live-scores| RSS
     API -->|Cached /api/live/* reads| REDIS
     LIVE -->|Scheduled HTTPS only| BBD
     LIVE -->|Live cache + UTC quota| REDIS
@@ -39,7 +39,7 @@ flowchart TB
 
 External match summaries, in-progress state, completed scorecards, and the UTC request counter live in Redis when configured. A single-instance local run falls back to the ignored `bbd-cache.json` file. Fan requests only read this cache; the scheduled poller is the only component that calls the external API.
 
-The `demo` scoreboard follows its stored ball sequence and currently uses 5–22 second realistic pacing. This improves perceived delivery timing but exceeds the problem statement's 3-second demo cadence.
+The `demo` scoreboard follows its stored ball sequence using ICC-scaled `2.4–2.95s` variable pacing (`realisticPace: false` by default, meeting the problem statement's ≤3 second cadence). When Redis is configured, `acquireSimulatorLease(45_000)` on `krikbuzz:sim:leader` keeps only one instance emitting deliveries at a time.
 
 ## Key Engineering Trade-Offs & Walkthrough Answers
 

@@ -89,10 +89,10 @@ export function KbAskMatch({ matchId, onClose }) {
       <div className={onClose ? 'kb-ai-drawer__header' : 'kb-card__header'}>
         <span className={onClose ? 'kb-ai-drawer__title' : 'kb-card__eyebrow'}>
           <Sparkles size={14} color={onClose ? '#ffffff' : '#009270'} aria-hidden="true" />
-          {onClose ? 'Krikbuzz AI Analyst' : 'Ask the Match'}
+          Ask the Match
         </span>
         {onClose ? (
-          <button type="button" className="kb-modal__close" onClick={onClose} aria-label="Close Ask AI">
+          <button type="button" className="kb-modal__close" onClick={onClose} aria-label="Close Ask the Match">
             <X size={16} aria-hidden="true" />
           </button>
         ) : (
