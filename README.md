@@ -48,7 +48,7 @@ npm start
 
 ## Feature Status
 - **M1 Auth & Roles**: Signup/login with Bearer JWT; `fan` & `admin` enforced server-side; UI handles expired `401` sessions cleanly.
-- **M2 Live Feed**: Monotonic `seq`, legal-ball-only overs, cricket laws for wides/no-balls, `demo` simulator (2.5s / 5 overs), Innings 1 total & target displayed during Innings 2 chase.
+- **M2 Live Feed**: Monotonic `seq`, legal-ball-only overs, cricket laws for wides/no-balls, `demo` simulator (2.5s / 5 overs), Innings 1 total & target displayed during Innings 2 chase, plus a pure-client **Scorecard** tab (full batting, dismissal status, extras, and bowling breakdown).
 - **M3 Realtime & Replay**: `/ws?matchId=<id>&since=<seq>`, two-phase buffered replay (zero gaps/duplicates), `<1s` 50-client fan-out.
 - **M4 Predictions & Leaderboard**: Over-locked `0-5`, `6-10`, `11+` picks (1 per fan per over per cycle), 10/3/0 scoring, live all-time leaderboard, scored-over result banner, duplicate-submit UI guard.
 - **M5 Fan Chat**: Realtime chat, 5 msgs / 10s rate limit (`429`), fast local + AI moderation (`422`).
@@ -67,7 +67,7 @@ npm run test:load     # Runs 50-client <1s WS check against ws://localhost:3000
 ```
 
 ## 3-Line Submission Summary (Draft)
-Krikbuzz Live is a mobile-first real-time cricket match centre with live scoreboard, ball-by-ball commentary, over predictions, leaderboard, moderated fan chat, and grounded Ask the Match Q&A.
+Krikbuzz Live is a mobile-first real-time cricket match centre with live scoreboard, full scorecard, ball-by-ball commentary, over predictions, leaderboard, moderated fan chat, and grounded Ask the Match Q&A.
 Built with Node.js, Express, ws, React 19, MongoDB Atlas (node:sqlite local fallback), optional Redis Pub/Sub, Groq task pools with Gemini failover, and a PWA service worker.
 Next, I would add a Redis Sorted Set replay cache, Redis sliding-window rate limiting, background VAPID wicket push, and multi-instance load testing for 100k concurrent fans.
 

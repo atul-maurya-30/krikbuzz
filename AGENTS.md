@@ -77,7 +77,7 @@ Never rename, remove, or break these paths, payloads, or status codes:
 - Ball commentary (M6a): fire-and-forget after WS ball broadcast, ball JSON only, `4000ms` timeout, deterministic fallback.
 - Ask the Match (M6b): DB-computed `computeScoreboard` JSON context only, strict anti-hallucination & prompt-injection defense system prompt, explicit refusal for unanswerable questions (`8000ms` timeout).
 - Innings summary (G2): 3 concise bullet highlights generated asynchronously on innings end from verified summary stats.
-- All LLM responses strip any `<think>...</think>` blocks and support `enable_thinking: false` for reasoning models.
+- All LLM responses strip any `<think>...</think>` blocks.
 
 ## 9. `kb-` Naming & CSS Rules
 - Every custom CSS class MUST start with `.kb-` (BEM: `.kb-<block>`, `.kb-<block>__<element>`, `.kb-<block>--<modifier>`).
