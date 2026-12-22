@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Mic, MicOff, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, Sparkles, X } from 'lucide-react';
 import { kbFetch } from '../api/kbClient.js';
 
 const QUICK_QUESTIONS = [
@@ -10,7 +10,7 @@ const QUICK_QUESTIONS = [
   'What is the score right now?'
 ];
 
-export function KbAskMatch({ matchId }) {
+export function KbAskMatch({ matchId, onClose }) {
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState([
     {
@@ -23,6 +23,12 @@ export function KbAskMatch({ matchId }) {
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const recRef = useRef(null);
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [history.length, busy]);
 
   async function ask(e, presetText) {
     if (e) e.preventDefault();
@@ -79,13 +85,19 @@ export function KbAskMatch({ matchId }) {
   }
 
   return (
-    <section className="kb-card kb-panel" aria-label="Ask the Match AI">
-      <div className="kb-card__header">
-        <span className="kb-card__eyebrow">
-          <Sparkles size={14} color="#009270" aria-hidden="true" />
-          Ask the Match
+    <section className={`kb-card kb-panel ${onClose ? 'kb-ai-drawer__panel' : ''}`} aria-label="Ask the Match AI">
+      <div className={onClose ? 'kb-ai-drawer__header' : 'kb-card__header'}>
+        <span className={onClose ? 'kb-ai-drawer__title' : 'kb-card__eyebrow'}>
+          <Sparkles size={14} color={onClose ? '#ffffff' : '#009270'} aria-hidden="true" />
+          {onClose ? 'Krikbuzz AI Analyst' : 'Ask the Match'}
         </span>
-        <span className="kb-ask__guard">Match stats only</span>
+        {onClose ? (
+          <button type="button" className="kb-modal__close" onClick={onClose} aria-label="Close Ask AI">
+            <X size={16} aria-hidden="true" />
+          </button>
+        ) : (
+          <span className="kb-ask__guard">Match stats only</span>
+        )}
       </div>
 
       <div className="kb-chips">
@@ -96,7 +108,7 @@ export function KbAskMatch({ matchId }) {
         ))}
       </div>
 
-      <div className="kb-panel__scroll">
+      <div ref={scrollRef} className="kb-panel__scroll">
         {history.map((item) => (
           <div key={item.id} className={`kb-ask__row ${item.role === 'user' ? 'kb-ask__row--user' : ''}`}>
             <div className={`kb-ask__bubble ${item.role === 'user' ? 'kb-ask__bubble--user' : 'kb-ask__bubble--grounded'}`}>

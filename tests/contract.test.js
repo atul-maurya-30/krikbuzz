@@ -125,6 +125,15 @@ test('Matches, balls replay endpoint, Ask length cap, and unknown WS matchId clo
   assert.ok(demo);
   assert.equal(typeof demo.simulatorRunning, 'boolean');
 
+  const liveResponse = await fetch(`${baseUrl}/api/live/matches`);
+  assert.equal(liveResponse.status, 200);
+  const liveData = await liveResponse.json();
+  assert.ok(Array.isArray(liveData.matches));
+  assert.equal(typeof liveData.stale, 'boolean');
+  const liveHealth = await (await fetch(`${baseUrl}/api/live/health`)).json();
+  assert.equal(typeof liveHealth.used_today, 'number');
+  assert.equal(typeof liveHealth.remaining_budget, 'number');
+
   const bData = await (await fetch(`${baseUrl}/api/matches/demo/balls?since=0`)).json();
   assert.ok(Array.isArray(bData.balls) && bData.balls.length >= 1);
 

@@ -61,27 +61,59 @@ export function KbPredictions({
 
   return (
     <section className="kb-section" aria-label="Over Predictions">
-      <div className="kb-card">
-        <div className="kb-pred-active">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-              <span className="kb-card__eyebrow">Active Over {view.currentOver}</span>
-              <span className="kb-pred-lock">
-                <Lock size={11} aria-hidden="true" /> Locked
-              </span>
-            </div>
-            <div style={{ fontSize: '0.88rem' }}>
-              Runs in current over: <strong className="kb-tabular">{view.currentOverRuns}</strong> ·{' '}
-              <span className="kb-muted">
-                {activePick ? `Your pick: ${activePick.bucket} runs` : 'No prediction placed'}
-              </span>
-            </div>
+      <div className="kb-card kb-pred-compact">
+        <div className="kb-pred-compact__row">
+          <div className="kb-pred-compact__meta">
+            <span className="kb-pred-compact__over">OVER {view.currentOver}</span>
+            <span className="kb-pred-lock">
+              <Lock size={10} aria-hidden="true" /> Locked
+            </span>
+            <span className="kb-muted">
+              Runs: <strong className="kb-tabular" style={{ color: 'var(--kb-text)' }}>{view.currentOverRuns}</strong>
+              {activePick ? ` · Pick: ${activePick.bucket}` : ''}
+            </span>
           </div>
-          <div className="kb-pred-balls">
-            <span className="kb-muted" style={{ display: 'block' }}>Balls left</span>
-            <span className="kb-pred-balls__val">{view.ballsLeftInOver}</span>
-          </div>
+          <span className="kb-muted kb-tabular">
+            Balls left: <strong style={{ color: 'var(--kb-emerald)' }}>{view.ballsLeftInOver}</strong>
+          </span>
         </div>
+
+        <div className="kb-pred-compact__prompt">
+          <span className="kb-pred-compact__title">
+            <Zap size={13} color="#009270" aria-hidden="true" />
+            {target ? `Predict Inn ${target.innings}, Over ${target.over}` : 'Predictions Closed'}
+          </span>
+          {nextPick ? (
+            <span className="kb-pred-locked-in">
+              <CheckCircle2 size={12} aria-hidden="true" /> Locked In
+            </span>
+          ) : (
+            <span className="kb-muted" style={{ fontSize: '0.7rem' }}>Exact +10 · Adj +3</span>
+          )}
+        </div>
+
+        <div className="kb-buckets kb-buckets--compact">
+          {BUCKETS.map((b) => {
+            const selected = nextPick?.bucket === b.id;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                disabled={!target || busy || Boolean(nextPick)}
+                className={`kb-bucket-btn kb-bucket-btn--compact ${selected ? 'kb-bucket-btn--selected' : ''}`}
+                onClick={() => predict(b.id)}
+              >
+                {b.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {message && (
+          <div className={`kb-banner ${isError ? 'kb-banner--red' : 'kb-banner--green'}`} style={{ marginTop: 8, padding: '6px 10px', fontSize: '0.76rem' }} role="status">
+            <span>{message}</span>
+          </div>
+        )}
       </div>
 
       {lastOverResult && (
@@ -94,48 +126,6 @@ export function KbPredictions({
           </span>
         </div>
       )}
-
-      <div className="kb-card kb-card__pad">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '0.92rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Zap size={16} color="#009270" aria-hidden="true" />
-              {target ? `Predict Innings ${target.innings}, Over ${target.over} Runs` : 'Predictions Closed (Match Ending)'}
-            </h2>
-            <div className="kb-muted">
-              Exact bucket: <strong>+10 pts</strong> · Adjacent bucket: <strong>+3 pts</strong> (1 pick per over)
-            </div>
-          </div>
-          {nextPick && (
-            <span className="kb-pred-locked-in">
-              <CheckCircle2 size={14} aria-hidden="true" /> Locked In
-            </span>
-          )}
-        </div>
-
-        <div className="kb-buckets">
-          {BUCKETS.map((b) => {
-            const selected = nextPick?.bucket === b.id;
-            return (
-              <button
-                key={b.id}
-                type="button"
-                disabled={!target || busy || Boolean(nextPick)}
-                className={`kb-bucket-btn ${selected ? 'kb-bucket-btn--selected' : ''}`}
-                onClick={() => predict(b.id)}
-              >
-                {b.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {message && (
-          <div className={`kb-banner ${isError ? 'kb-banner--red' : 'kb-banner--green'}`} style={{ marginTop: 12 }} role="status">
-            <span>{message}</span>
-          </div>
-        )}
-      </div>
 
       {myPreds.length > 0 && (
         <div className="kb-card kb-card__pad">

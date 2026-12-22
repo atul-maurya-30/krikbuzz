@@ -7,10 +7,12 @@ flowchart TB
     Client["Mobile-First React PWA\n(kb-* CSS + sw.js + localStorage)"]
     API["Express REST API (/api/*)"]
     WS["WebSocket Hub (/ws?matchId&since)\nTwo-Phase Replay + 30s Heartbeat"]
-    SIM["Ball Simulator (demo: 2.4-2.95s / 10 overs)\nAtomic last_seq + current_cycle"]
+    SIM["Ball Simulator (demo: 5-22s / 10 overs)\nAtomic last_seq + current_cycle"]
     DB[("MongoDB Atlas (prod)\nSQLite node:sqlite (localhost)")]
     REDIS[("Redis Pub/Sub (G1)\nkrikbuzz:broadcast")]
     RSS["Official RSS Feeds\n(BBC Sport -> ESPNcricinfo, 15m cache)"]
+    LIVE["Background cricket data poller\n(adaptive daily quota + completed scorecards)"]
+    BBD["Cricket data API"]
     LLM["AI Layer (Groq task pools -> Gemini 3.5 Flash-Lite)\nTimeouts + <think> Strip + Grounded Fallbacks"]
 
     Client <-->|HTTPS Bearer JWT| API
@@ -20,6 +22,9 @@ flowchart TB
     WS <-->|Pub/Sub| REDIS
     API <--> DB
     API -->|GET /api/news| RSS
+    API -->|Cached /api/live/* reads| REDIS
+    LIVE -->|Scheduled HTTPS only| BBD
+    LIVE -->|Live cache + UTC quota| REDIS
     API -->|Moderation / Ask| LLM
     SIM -.->|Fire-and-forget Commentary| LLM
 ```
@@ -32,6 +37,10 @@ flowchart TB
 - **`chat_messages`**: `id`, `match_id`, `user_id`, `user_name`, `user_role`, `text`, `created_at`.
 - **`innings_summaries`**: `id`, `match_id`, `cycle`, `innings`, `summary` (`UNIQUE(match_id, cycle, innings)`).
 
+External match summaries, in-progress state, completed scorecards, and the UTC request counter live in Redis when configured. A single-instance local run falls back to the ignored `bbd-cache.json` file. Fan requests only read this cache; the scheduled poller is the only component that calls the external API.
+
+The `demo` scoreboard follows its stored ball sequence and currently uses 5–22 second realistic pacing. This improves perceived delivery timing but exceeds the problem statement's 3-second demo cadence.
+
 ## Key Engineering Trade-Offs & Walkthrough Answers
 
 ### 1. How a Reconnecting Fan Gets Missed Balls Without Gaps or Duplicates
@@ -42,7 +51,7 @@ When a client connects to `/ws?matchId=demo&since=N`, `server/wsHub.js` register
 - **Ask the Match (M6b) & Moderation (M5)**: `server/ai.js` computes exact stats from stored DB balls (`computeScoreboard`), routes `ask` → `qwen/qwen3.8-27b`, `moderation` → `openai/gpt-oss-safeguard-20b`, `summary` → `openai/gpt-oss-120b` (failing over to Gemini `gemini-3.5-flash-lite`), enforces strict anti-hallucination and prompt-injection rules, strips closed and unclosed `<think>` blocks, honors HTTP `429` `retry-after` / exhausted-pool cooldown headers (`10m–60m`), and refuses questions outside the recorded data.
 
 ### 3. Bounded Storage & 41-Day Uptime (21 Dec → 31 Jan)
-- Running continuously at `~2.7s/ball`, `demo` generates ~32,000 balls/day (~1.3M docs over 41 days), which would exhaust MongoDB Atlas M0's 512 MB cap and OOM `since=0` replays. On each cycle reset, `pruneOldCycles` deletes both `balls` and `innings_summaries` older than `BALL_RETENTION_CYCLES=10` (~`1,250` active balls, `< 1 MB` on Atlas M0, while powering the **Recent Matches (Last 5)** view) and leaves `matches.last_seq` strictly monotonic. `getBallsSince(matchId, 0)` caps initial replay to `MAX_REPLAY_BALLS=300`.
+- Running continuously, `demo` ball history is pruned on cycle resets by `BALL_RETENTION_CYCLES=10`; `matches.last_seq` remains strictly monotonic and `getBallsSince(matchId, 0)` caps initial replay to `MAX_REPLAY_BALLS=300`.
 
 ### 4. What Breaks First at 100,000 Concurrent Fans (and How to Scale)
 1. **Single-Process WebSocket Event Loop**: Serializing and pushing 100k JSON frames from one Node.js loop saturates CPU/memory. **Fix**: Horizontally shard WS connections across stateless gateway nodes behind a load balancer, synced via **Redis Pub/Sub** (verified across 2 local instances in `wsHub.js`) or NATS/Kafka.

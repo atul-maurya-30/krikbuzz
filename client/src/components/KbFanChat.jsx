@@ -14,10 +14,11 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const endRef = useRef(null);
+  const scrollRef = useRef(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   useEffect(() => {
@@ -73,7 +74,7 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
         <span className="kb-muted">Keep it respectful</span>
       </div>
 
-      <div className="kb-panel__scroll" role="log" aria-live="polite">
+      <div ref={scrollRef} className="kb-panel__scroll" role="log" aria-live="polite">
         {loading ? (
           <div className="kb-empty">Loading chat messages...</div>
         ) : messages.length === 0 ? (
@@ -100,7 +101,6 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
             );
           })
         )}
-        <div ref={endRef} />
       </div>
 
       {error && (

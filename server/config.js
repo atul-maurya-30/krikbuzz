@@ -17,6 +17,15 @@ export const config = {
   mongodbDbName: process.env.MONGODB_DB_NAME || 'krikbuzz',
   sqlitePath: process.env.SQLITE_PATH || './krikbuzz.db',
   redisUrl: process.env.REDIS_URL || '',
+  bigBalls: {
+    apiKey: process.env.BIGBALLSDATA_API_KEY || '',
+    baseUrl: 'https://api.bigballsdata.com',
+    dailyRequestLimit: 1000,
+    reserveRequests: 50,
+    minPollIntervalMs: 15_000,
+    idlePollIntervalMs: 3_600_000,
+    cachePath: process.env.BIGBALLSDATA_CACHE_PATH || './bbd-cache.json'
+  },
   enableSimulator: process.env.ENABLE_SIMULATOR !== 'false',
   allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
     .split(',')
@@ -24,9 +33,9 @@ export const config = {
     .filter(Boolean),
 
   // Hardcoded match pacing, retention & replay constants (so stale host env vars cannot override them)
-  demoOversPerInnings: isTest ? Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 5)) : 10,
+  demoOversPerInnings: isTest ? Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 5)) : 20,
   simulatorIntervalMs: 2950,
-  realisticPace: false,
+  realisticPace: true,
   ballRetentionCycles: isTest ? Math.max(1, Number(process.env.BALL_RETENTION_CYCLES || 2)) : 10,
   maxReplayBalls: 300,
 

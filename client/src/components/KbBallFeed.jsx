@@ -9,6 +9,32 @@ function splitBullets(summary) {
     .filter(Boolean);
 }
 
+const KbBallRow = React.memo(function KbBallRow({ ball }) {
+  const overLabel =
+    ball.isLegal === false
+      ? `${ball.over - 1} (${ball.extraType === 'wide' ? 'Wd' : 'Nb'})`
+      : `${ball.over - 1}.${ball.ballInOver}`;
+
+  return (
+    <article className="kb-feed__item">
+      <div className="kb-feed__over-col">
+        <span className="kb-feed__over">{overLabel}</span>
+      </div>
+      <KbBallBadge runs={ball.runs} isWicket={ball.isWicket} extraType={ball.extraType} />
+      <div className="kb-feed__text-col">
+        {ball.commentary ? (
+          <p className="kb-feed__text">{ball.commentary}</p>
+        ) : (
+          <div className="kb-feed__pending">
+            <Sparkles size={13} aria-hidden="true" />
+            <span>Writing commentary...</span>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+});
+
 export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
   const recent = [...balls].reverse().slice(0, 40);
 
@@ -17,11 +43,11 @@ export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
       {summaries.map((s) => {
         const bullets = splitBullets(s.summary);
         return (
-          <div key={`${s.previous ? 'prev-' : ''}${s.innings}`} className="kb-summary" role="region" aria-label={`Innings ${s.innings} AI Summary`}>
+          <div key={s.innings} className="kb-summary" role="region" aria-label={`Innings ${s.innings} AI Summary`}>
             <div className="kb-summary__head">
               <h2 className="kb-summary__title">
                 <Sparkles size={15} aria-hidden="true" />
-                {s.previous ? `Previous Match · Innings ${s.innings} Summary` : `Innings ${s.innings} Summary`}
+                Innings {s.innings} Summary
               </h2>
             </div>
             <ul className="kb-summary__list">
@@ -44,31 +70,7 @@ export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
         {recent.length === 0 ? (
           <div className="kb-empty">Waiting for first delivery...</div>
         ) : (
-          recent.map((b) => {
-            const overLabel =
-              b.isLegal === false
-                ? `${b.over - 1} (${b.extraType === 'wide' ? 'Wd' : 'Nb'})`
-                : `${b.over - 1}.${b.ballInOver}`;
-
-            return (
-              <article key={b.seq} className="kb-feed__item">
-                <div className="kb-feed__over-col">
-                  <span className="kb-feed__over">{overLabel}</span>
-                </div>
-                <KbBallBadge runs={b.runs} isWicket={b.isWicket} extraType={b.extraType} />
-                <div className="kb-feed__text-col">
-                  {b.commentary ? (
-                    <p className="kb-feed__text">{b.commentary}</p>
-                  ) : (
-                    <div className="kb-feed__pending">
-                      <Sparkles size={13} aria-hidden="true" />
-                      <span>Writing commentary...</span>
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })
+          recent.map((b) => <KbBallRow key={b.seq} ball={b} />)
         )}
       </div>
 

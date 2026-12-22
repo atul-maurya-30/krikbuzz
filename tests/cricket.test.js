@@ -70,3 +70,16 @@ test('getNextBallDelayMs applies ICC-scaled variable pacing within <= 2950ms in 
   const realDrs = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 0, isWicket: true, isLegal: true, ballInOver: 3 }, { realisticPace: true, rand: 0.1 });
   assert.ok(realSix >= 11_000 && realDrs >= 18_000);
 });
+
+test('innings-filtered computeScoreboard prevents Innings 1 batters leaking into Innings 2 summary', () => {
+  const match = { teamA: 'India', teamB: 'Australia', oversPerInnings: 5 };
+  const bothInnings = [
+    { innings: 1, over: 1, ballInOver: 1, runs: 60, extras: 0, isLegal: true, isWicket: false, batsman: 'Shubman Gill', bowler: 'Pat Cummins' },
+    { innings: 2, over: 1, ballInOver: 1, runs: 4, extras: 0, isLegal: true, isWicket: false, batsman: 'Mitchell Marsh', bowler: 'Jasprit Bumrah' }
+  ];
+  const inn2Only = bothInnings.filter((b) => Number(b.innings) === 2);
+  const inn2Sb = computeScoreboard(inn2Only, match);
+  assert.equal(inn2Sb.topBatsmen[0].name, 'Mitchell Marsh');
+  assert.ok(!inn2Sb.topBatsmen.some((b) => b.name === 'Shubman Gill'));
+  assert.equal(inn2Sb.topBowlers[0].name, 'Jasprit Bumrah');
+});

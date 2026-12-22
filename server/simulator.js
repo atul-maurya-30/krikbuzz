@@ -12,7 +12,7 @@ import {
 } from './db.js';
 import { computeScoreboard, getBucket, scorePrediction } from './cricket.js';
 import { generateBallCommentary, generateInningsSummary } from './ai.js';
-import { broadcastToMatch } from './wsHub.js';
+import { broadcastToMatch, acquireSimulatorLease } from './wsHub.js';
 import { config } from './config.js';
 
 const TEAM_A_BATSMEN = [
@@ -174,6 +174,13 @@ export function isSimulatorRunning(matchId = 'demo') {
   return timers.has(matchId);
 }
 
+function getInningsSummaryStats(balls, match, innings) {
+  const innBalls = balls.filter((b) => Number(b.innings || 1) === Number(innings));
+  const innSb = computeScoreboard(innBalls, match);
+  const innStat = innSb.inningsList.find((i) => i.innings === Number(innings)) || null;
+  return { innStat, topBatsmen: innSb.topBatsmen, topBowlers: innSb.topBowlers };
+}
+
 export function triggerEndInnings(matchId = 'demo') {
   return withMatchLock(matchId, async () => {
     const match = await getMatchById(matchId);
@@ -181,10 +188,10 @@ export function triggerEndInnings(matchId = 'demo') {
     const cycle = match.currentCycle;
     const balls = await getCycleBalls(matchId, cycle);
     const sb = computeScoreboard(balls, match);
-    const currentInn = sb.inningsList.find((i) => i.innings === sb.currentInnings);
+    const { innStat: currentInn, topBatsmen, topBowlers } = getInningsSummaryStats(balls, match, sb.currentInnings);
 
     if (currentInn) {
-      generateInningsSummary(sb.currentInnings, currentInn, sb.topBatsmen, sb.topBowlers)
+      generateInningsSummary(sb.currentInnings, currentInn, topBatsmen, topBowlers)
         .then(async (summary) => {
           await saveInningsSummary(matchId, cycle, sb.currentInnings, summary);
           broadcastToMatch(matchId, { type: 'summary', cycle, innings: sb.currentInnings, summary });
@@ -267,10 +274,9 @@ export function stepSimulation(matchId = 'demo', forcedOutcome = null) {
 
     const newWickets = innStat.wickets + (savedBall.isWicket ? 1 : 0);
     if (newLegal >= maxOvers * 6 || newWickets >= 10) {
-      const updatedSb = computeScoreboard(updatedBalls, match);
-      const endedInn = updatedSb.inningsList.find((i) => i.innings === innings);
+      const { innStat: endedInn, topBatsmen, topBowlers } = getInningsSummaryStats(updatedBalls, match, innings);
       if (endedInn) {
-        generateInningsSummary(innings, endedInn, updatedSb.topBatsmen, updatedSb.topBowlers)
+        generateInningsSummary(innings, endedInn, topBatsmen, topBowlers)
           .then(async (summary) => {
             await saveInningsSummary(matchId, cycle, innings, summary);
             broadcastToMatch(matchId, { type: 'summary', cycle, innings, summary });
@@ -289,13 +295,18 @@ export function startSimulator(matchId = 'demo', intervalMs = config.simulatorIn
   function schedule(delayMs) {
     const id = setTimeout(async () => {
       if (!timers.has(matchId)) return;
-      let nextDelay = intervalMs;
+      let nextDelay = config.realisticPace ? 10_000 : intervalMs;
       try {
-        const savedBall = await stepSimulation(matchId);
-        nextDelay = getNextBallDelayMs(savedBall, {
-          realisticPace: config.realisticPace,
-          maxIntervalMs: intervalMs
-        });
+        // Keep the lease TTL longer than the max realistic ball sleep (22s) so a sleeping leader never gets preempted.
+        const isLeader = await acquireSimulatorLease(35_000);
+        if (isLeader) {
+          const savedBall = await stepSimulation(matchId);
+          nextDelay = getNextBallDelayMs(savedBall, {
+            realisticPace: config.realisticPace,
+            maxIntervalMs: intervalMs
+          });
+          await acquireSimulatorLease(Math.max(35_000, nextDelay + 10_000));
+        }
       } catch (err) {
         console.error('[Simulator]', err.message);
       }
@@ -306,7 +317,7 @@ export function startSimulator(matchId = 'demo', intervalMs = config.simulatorIn
     timers.set(matchId, id);
   }
 
-  schedule(Math.min(1500, intervalMs));
+  schedule(config.realisticPace ? getNextBallDelayMs(null) : Math.min(1500, intervalMs));
   console.log(`[Simulator] Running "${matchId}" (variable pace, max ${intervalMs}ms, realistic=${config.realisticPace})`);
 }
 

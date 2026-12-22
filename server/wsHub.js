@@ -55,10 +55,30 @@ export async function initRedisPubSub() {
   }
 }
 
+export function getRedisClient() {
+  return redisPub?.isReady ? redisPub : null;
+}
+
 export function broadcastToMatch(matchId, message) {
   localDeliver(matchId, message);
   if (redisPub) {
     redisPub.publish('krikbuzz:broadcast', JSON.stringify({ origin: INSTANCE_ID, matchId, message })).catch(() => {});
+  }
+}
+
+export async function acquireSimulatorLease(ttlMs = 6000) {
+  if (!redisPub) return true;
+  try {
+    const key = 'krikbuzz:sim:leader';
+    const current = await redisPub.get(key);
+    if (current === INSTANCE_ID) {
+      await redisPub.pExpire(key, ttlMs);
+      return true;
+    }
+    const ok = await redisPub.set(key, INSTANCE_ID, { NX: true, PX: ttlMs });
+    return ok === 'OK';
+  } catch {
+    return true;
   }
 }
 

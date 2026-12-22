@@ -28,8 +28,9 @@ import { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin } fr
 import { computeScoreboard, VALID_BUCKETS } from './cricket.js';
 import { createSlidingRateLimiter } from './rateLimit.js';
 import { moderateChatMessage, answerMatchQuestion } from './ai.js';
-import { getCricketNews } from './news.js';
+import { getCricketNews, getLiveScoresRss } from './news.js';
 import { attachWebSocketServer, broadcastToMatch, initRedisPubSub } from './wsHub.js';
+import { getBigBallsHealth, getLiveMatch, getLiveMatches, startBigBallsScheduler } from './bigballs.js';
 import {
   startSimulator,
   stopSimulator,
@@ -312,6 +313,40 @@ export function createApp() {
     }
   });
 
+  app.get('/api/live-scores', async (_req, res) => {
+    try {
+      res.json(await getLiveScoresRss());
+    } catch (err) {
+      return serverError(res, err);
+    }
+  });
+
+  app.get('/api/live/matches', async (_req, res) => {
+    try {
+      res.json(await getLiveMatches());
+    } catch (err) {
+      return serverError(res, err);
+    }
+  });
+
+  app.get('/api/live/matches/:matchId', async (req, res) => {
+    try {
+      const result = await getLiveMatch(req.params.matchId);
+      if (!result) return res.status(404).json({ error: 'Live match not found' });
+      res.json(result);
+    } catch (err) {
+      return serverError(res, err);
+    }
+  });
+
+  app.get('/api/live/health', async (_req, res) => {
+    try {
+      res.json(await getBigBallsHealth());
+    } catch (err) {
+      return serverError(res, err);
+    }
+  });
+
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, async (req, res) => {
     try {
       const match = await getMatchById(req.params.id);
@@ -370,6 +405,7 @@ export async function startServer({ port = config.port, enableSimulator = config
 
   if (enableSimulator) {
     startSimulator('demo', config.simulatorIntervalMs);
+    startBigBallsScheduler();
   }
   return { app, httpServer, wss, port: actualPort };
 }

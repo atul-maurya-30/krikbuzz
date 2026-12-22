@@ -1,6 +1,6 @@
 // Krikbuzz Live — Created by Atul (India AI Open · Round 2, Dec 2026)
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, X } from 'lucide-react';
+import { Activity, ExternalLink, MessageSquare, Newspaper, Radio, Sparkles, Target, X } from 'lucide-react';
 import { kbFetch } from './api/kbClient.js';
 import { useKbMatchStream } from './hooks/useKbMatchStream.js';
 import { computeMatchView } from './utils/kbScoreboard.js';
@@ -14,6 +14,12 @@ import { KbFanChat } from './components/KbFanChat.jsx';
 import { KbAskMatch } from './components/KbAskMatch.jsx';
 import { KbLeaderboard } from './components/KbLeaderboard.jsx';
 import { KbNewsFeed } from './components/KbNewsFeed.jsx';
+import { KbExternalMatchDetails } from './components/KbExternalMatchDetails.jsx';
+
+const RAIL_TABS = [
+  { id: 'chat', label: 'Fan Chat' },
+  { id: 'leaderboard', label: 'Leaderboard' }
+];
 
 export default function App() {
   const matchId = 'demo';
@@ -24,7 +30,22 @@ export default function App() {
   const [summaries, setSummaries] = useState([]);
   const [recentMatches, setRecentMatches] = useState([]);
   const [myPreds, setMyPreds] = useState([]);
-  const [tab, setTab] = useState('commentary');
+  const [news, setNews] = useState([]);
+  const [newsLoading, setNewsLoading] = useState(true);
+  const [newsError, setNewsError] = useState('');
+  const [liveMatches, setLiveMatches] = useState([]);
+  const [previewItem, setPreviewItem] = useState(null);
+  const [previewDetail, setPreviewDetail] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [isAiOpen, setIsAiOpen] = useState(false);
+
+  // Desktop: mainTab controls left column; railTab controls sticky right rail
+  const [mainTab, setMainTab] = useState('commentary');
+  const [railTab, setRailTab] = useState('chat');
+  // Mobile (< 1024px): single active view via bottom nav
+  const [mobileNav, setMobileNav] = useState('live');
+  const [predictSubTab, setPredictSubTab] = useState('predict');
+
   const [loading, setLoading] = useState(true);
   const [resetPendingBall, setResetPendingBall] = useState(false);
   const [banner, setBanner] = useState(null);
@@ -90,7 +111,7 @@ export default function App() {
       ]);
     },
     onCycleReset: () => {
-      setSummaries((prev) => prev.map((s) => ({ ...s, previous: true })));
+      setSummaries([]);
       setMyPreds([]);
       setLastOverResult(null);
       setResetPendingBall(true);
@@ -119,6 +140,18 @@ export default function App() {
   }, [wsStatus, banner]);
 
   useEffect(() => {
+    if (!previewItem && !isAiOpen) return;
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        if (previewItem) setPreviewItem(null);
+        else setIsAiOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewItem, isAiOpen]);
+
+  useEffect(() => {
     if (balls.length > 0 && resetPendingBall) setResetPendingBall(false);
   }, [balls.length, resetPendingBall]);
 
@@ -132,7 +165,13 @@ export default function App() {
     return computeMatchView([], match);
   }, [balls, match, resetPendingBall]);
 
-  // Persist offline scorecard snapshot in an effect rather than inside useMemo
+  const topPerformer = useMemo(() => {
+    const activeInn = (view.inningsList || []).find((i) => i.innings === view.innings);
+    const batters = [...(activeInn?.batters || [])].sort((a, b) => b.runs - a.runs);
+    const bowlers = [...(activeInn?.bowlers || [])].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs);
+    return { batter: batters[0] || null, bowler: bowlers[0] || null };
+  }, [view.inningsList, view.innings]);
+
   useEffect(() => {
     if (balls.length === 0) return;
     localStorage.setItem(
@@ -176,8 +215,79 @@ export default function App() {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+
+    kbFetch('/api/news')
+      .then((d) => {
+        if (active) setNews(d.articles || []);
+      })
+      .catch(() => {
+        if (active) setNewsError('Could not load cricket news right now.');
+      })
+      .finally(() => {
+        if (active) setNewsLoading(false);
+      });
+
+    let liveApiMissing = false;
+    const loadRssLiveScores = () => kbFetch('/api/live-scores')
+      .then((d) => {
+        if (!active) return;
+        const mapped = (d.matches || []).map((m) => ({
+          id: m.link,
+          title: m.title,
+          summary: m.summary,
+          link: m.link,
+          pubDate: m.pubDate,
+          source: m.source || 'ESPNcricinfo',
+          isLive: Boolean(m.isLive),
+          isRss: true
+        }));
+        setLiveMatches(mapped);
+      })
+      .catch(() => {});
+
+    const refreshLiveMatches = () => {
+      if (liveApiMissing) return loadRssLiveScores();
+      return kbFetch('/api/live/matches')
+        .then((d) => {
+          if (!active) return null;
+          if (Array.isArray(d.matches) && d.matches.length > 0) {
+            setLiveMatches(d.matches);
+            return null;
+          }
+          return loadRssLiveScores();
+        })
+        .catch((err) => {
+          if (err?.status === 404) liveApiMissing = true;
+          return loadRssLiveScores();
+        });
+    };
+    refreshLiveMatches();
+    const liveTimer = setInterval(refreshLiveMatches, 30_000);
+
+    return () => { active = false; clearInterval(liveTimer); };
   }, []);
+
+  useEffect(() => {
+    if (!previewItem?.externalMatch) return undefined;
+    let active = true;
+    const refresh = () => kbFetch(`/api/live/matches/${encodeURIComponent(previewItem.id)}`)
+      .then((detail) => { if (active) setPreviewDetail(detail); })
+      .catch(() => { if (active) setPreviewDetail(null); })
+      .finally(() => { if (active) setPreviewLoading(false); });
+    setPreviewLoading(true);
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [previewItem]);
+
+  function openLiveMatch(liveMatch) {
+    setPreviewDetail(null);
+    if (liveMatch?.isRss) {
+      setPreviewItem(liveMatch);
+      return;
+    }
+    setPreviewItem({ ...liveMatch, externalMatch: true });
+  }
 
   useEffect(() => {
     if (!token) {
@@ -235,6 +345,34 @@ export default function App() {
   }
 
   const bannerClass = banner?.tone === 'green' ? 'kb-banner kb-banner--green' : 'kb-banner kb-banner--red';
+  const showPulse = topPerformer.batter || topPerformer.bowler;
+
+  const predictionCard = (
+    <KbPredictions
+      matchId={matchId}
+      view={view}
+      token={token}
+      myPreds={myPreds}
+      setMyPreds={setMyPreds}
+      lastOverResult={lastOverResult}
+      onNeedAuth={() => setShowAuth(true)}
+      onAuthExpired={handleAuthExpired}
+    />
+  );
+
+  const chatCard = (
+    <KbFanChat
+      matchId={matchId}
+      messages={chat}
+      loading={loading}
+      user={user}
+      token={token}
+      onNeedAuth={() => setShowAuth(true)}
+      onAuthExpired={handleAuthExpired}
+    />
+  );
+
+  const leaderboardCard = <KbLeaderboard leaderboard={leaderboard} currentUserId={user?.id} />;
 
   return (
     <div>
@@ -245,9 +383,28 @@ export default function App() {
         user={user}
         onLogout={handleLogout}
         onOpenAuth={() => setShowAuth(true)}
-        activeTab={tab}
-        onTabChange={setTab}
+        mainTab={mainTab}
+        onMainTabChange={setMainTab}
       />
+
+      {liveMatches.length > 0 && (
+        <div className="kb-scorestrip" aria-label="Live cricket matches around the world">
+          <div className="kb-scorestrip__inner">
+            <span className="kb-scorestrip__label">World Live:</span>
+            {liveMatches.slice(0, 12).map((lm, idx) => (
+              <button
+                key={`${lm.id}-${idx}`}
+                type="button"
+                className="kb-scorestrip__pill"
+                onClick={() => openLiveMatch(lm)}
+              >
+                {lm.isLive && <span className="kb-live-pill__dot" aria-hidden="true" />}
+                <span>{lm.title}{lm.score?.home != null ? ` · ${lm.score.home}` : ''}{lm.score?.away != null ? `-${lm.score.away}` : ''}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <main className="kb-main">
         {banner && (
@@ -262,52 +419,246 @@ export default function App() {
           </div>
         )}
 
-        <KbScoreboard
-          match={match}
-          view={view}
-          loading={loading}
-          wsStatus={wsStatus}
-          user={user}
-          simulatorRunning={simulatorRunning}
-          simBusy={simBusy}
-          onSimulate={handleSimulate}
-        />
+        <div className="kb-layout">
+          {/* LEFT MAIN COLUMN (8/12 desktop, full width mobile) */}
+          <div className="kb-main-col">
+            <KbScoreboard
+              match={match}
+              view={view}
+              loading={loading}
+              wsStatus={wsStatus}
+              user={user}
+              simulatorRunning={simulatorRunning}
+              simBusy={simBusy}
+              onSimulate={handleSimulate}
+            />
 
-        {tab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />}
-        {tab === 'scorecard' && <KbFullScorecard view={view} />}
-        {tab === 'predictions' && (
-          <KbPredictions
-            matchId={matchId}
-            view={view}
-            token={token}
-            myPreds={myPreds}
-            setMyPreds={setMyPreds}
-            lastOverResult={lastOverResult}
-            onNeedAuth={() => setShowAuth(true)}
-            onAuthExpired={handleAuthExpired}
-          />
-        )}
-        {tab === 'chat' && (
-          <KbFanChat
-            matchId={matchId}
-            messages={chat}
-            loading={loading}
-            user={user}
-            token={token}
-            onNeedAuth={() => setShowAuth(true)}
-            onAuthExpired={handleAuthExpired}
-          />
-        )}
-        {tab === 'ask' && <KbAskMatch matchId={matchId} />}
-        {tab === 'leaderboard' && <KbLeaderboard leaderboard={leaderboard} currentUserId={user?.id} />}
-        {tab === 'news' && <KbNewsFeed />}
+            {/* Desktop main tab views (tab switcher lives in top emerald header) */}
+            <div className="kb-desktop-only kb-section">
+              {mainTab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />}
+              {mainTab === 'scorecard' && <KbFullScorecard view={view} />}
+              {mainTab === 'news' && <KbNewsFeed articles={news} loading={newsLoading} error={newsError} limit={12} onSelect={setPreviewItem} />}
+            </div>
+
+            {/* Mobile single-column active view */}
+            <div className="kb-mobile-only kb-section">
+              {mobileNav === 'live' && (
+                <>
+                  <div className="kb-subnav kb-subnav--card" role="tablist" aria-label="Live match views">
+                    <div className="kb-subnav__inner">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mainTab === 'commentary'}
+                        className={`kb-subnav__tab ${mainTab === 'commentary' ? 'kb-subnav__tab--active' : ''}`}
+                        onClick={() => setMainTab('commentary')}
+                      >
+                        Commentary
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mainTab === 'scorecard'}
+                        className={`kb-subnav__tab ${mainTab === 'scorecard' ? 'kb-subnav__tab--active' : ''}`}
+                        onClick={() => setMainTab('scorecard')}
+                      >
+                        Scorecard
+                      </button>
+                    </div>
+                  </div>
+                  {mainTab === 'scorecard' ? (
+                    <KbFullScorecard view={view} />
+                  ) : (
+                    <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />
+                  )}
+                </>
+              )}
+              {mobileNav === 'predict' && (
+                <>
+                  <div className="kb-subnav kb-subnav--card" role="tablist" aria-label="Prediction views">
+                    <div className="kb-subnav__inner">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={predictSubTab === 'predict'}
+                        className={`kb-subnav__tab ${predictSubTab === 'predict' ? 'kb-subnav__tab--active' : ''}`}
+                        onClick={() => setPredictSubTab('predict')}
+                      >
+                        Predictions
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={predictSubTab === 'leaderboard'}
+                        className={`kb-subnav__tab ${predictSubTab === 'leaderboard' ? 'kb-subnav__tab--active' : ''}`}
+                        onClick={() => setPredictSubTab('leaderboard')}
+                      >
+                        Leaderboard
+                      </button>
+                    </div>
+                  </div>
+                  {predictSubTab === 'leaderboard' ? leaderboardCard : predictionCard}
+                </>
+              )}
+              {mobileNav === 'chat' && chatCard}
+              {mobileNav === 'news' && <KbNewsFeed articles={news} loading={newsLoading} error={newsError} limit={12} onSelect={setPreviewItem} />}
+            </div>
+
+            {/* Data-grounded Match Pulse (2-col fill below active feed) */}
+            {showPulse && (
+              <div className="kb-pulse-grid" aria-label="Match Pulse">
+                {topPerformer.batter && (
+                  <div className="kb-card kb-card__pad">
+                    <span className="kb-card__eyebrow">Top Batter</span>
+                    <div className="kb-pulse__val">{topPerformer.batter.name}</div>
+                    <div className="kb-muted kb-tabular">
+                      {topPerformer.batter.runs} runs ({topPerformer.batter.balls}b · {topPerformer.batter.fours}×4 · {topPerformer.batter.sixes}×6)
+                    </div>
+                  </div>
+                )}
+                {topPerformer.bowler && (
+                  <div className="kb-card kb-card__pad">
+                    <span className="kb-card__eyebrow">Top Bowler</span>
+                    <div className="kb-pulse__val">{topPerformer.bowler.name}</div>
+                    <div className="kb-muted kb-tabular">
+                      {topPerformer.bowler.wickets}/{topPerformer.bowler.runs} in {Math.floor(topPerformer.bowler.legalBalls / 6)}.{topPerformer.bowler.legalBalls % 6} ov
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* STICKY RIGHT RAIL (4/12 desktop only) */}
+          <aside className="kb-rail kb-desktop-only" aria-label="Predictions, Chat, Ask AI, and Leaderboard">
+            {predictionCard}
+
+            <div className="kb-card">
+              <div className="kb-subnav kb-subnav--rail" role="tablist" aria-label="Interactive match tools">
+                <div className="kb-subnav__inner">
+                  {RAIL_TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={railTab === t.id}
+                      onClick={() => setRailTab(t.id)}
+                      className={`kb-subnav__tab kb-subnav__tab--rail ${railTab === t.id ? 'kb-subnav__tab--active' : ''}`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="kb-rail__panel">
+                {railTab === 'chat' && chatCard}
+                {railTab === 'leaderboard' && leaderboardCard}
+              </div>
+            </div>
+          </aside>
+        </div>
       </main>
 
       <footer className="kb-footer">
         Krikbuzz Live · Built by Atul · © 2026
       </footer>
 
+      {/* Mobile Sticky Bottom Nav (< 1024px) */}
+      <nav className="kb-mobile-nav kb-mobile-only" aria-label="Bottom navigation">
+        {[
+          { id: 'live', label: 'Live', Icon: Radio },
+          { id: 'predict', label: 'Predict', Icon: Target },
+          { id: 'chat', label: 'Chat', Icon: MessageSquare },
+          { id: 'news', label: 'News', Icon: Newspaper }
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`kb-mobile-nav__btn ${mobileNav === id ? 'kb-mobile-nav__btn--active' : ''}`}
+            onClick={() => setMobileNav(id)}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {/* Floating Ask AI Button & Popover Drawer */}
+      <div className="kb-ai-fab-wrap">
+        {isAiOpen && (
+          <div className="kb-ai-drawer">
+            <KbAskMatch matchId={matchId} onClose={() => setIsAiOpen(false)} />
+          </div>
+        )}
+        <button
+          type="button"
+          className="kb-ai-fab"
+          onClick={() => setIsAiOpen((prev) => !prev)}
+          aria-expanded={isAiOpen}
+          aria-label="Toggle Ask AI analyst"
+        >
+          <Sparkles size={16} aria-hidden="true" />
+          <span>Ask AI</span>
+        </button>
+      </div>
+
       {showAuth && <KbAuthModal onAuthSuccess={handleAuthSuccess} onClose={() => setShowAuth(false)} />}
+
+      {previewItem && (
+        <div
+          className="kb-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kb-preview-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewItem(null);
+          }}
+        >
+          <div className="kb-modal">
+            <div className="kb-modal__header">
+              <h2 id="kb-preview-title" className="kb-modal__title">
+                {previewItem.externalMatch
+                  ? (previewItem.isLive ? 'Live Match' : 'Match Centre')
+                  : previewItem.isLive ? 'Live Score Update' : previewItem.source || 'Cricket Update'}
+              </h2>
+              <button
+                type="button"
+                className="kb-modal__close"
+                onClick={() => setPreviewItem(null)}
+                aria-label="Close preview"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="kb-modal__body">
+              <strong style={{ fontSize: '0.95rem', lineHeight: 1.35 }}>{previewItem.title}</strong>
+              {previewItem.externalMatch ? (
+                <KbExternalMatchDetails match={previewItem} detail={previewDetail} loading={previewLoading} />
+              ) : previewItem.summary && (
+                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--kb-text-muted)', lineHeight: 1.45 }}>
+                  {previewItem.summary}
+                </p>
+              )}
+              {!previewItem.externalMatch && <div className="kb-muted" style={{ fontSize: '0.75rem' }}>
+                Source: {previewItem.source || 'Official RSS'}
+                {previewItem.pubDate ? ` · ${new Date(previewItem.pubDate).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+              </div>}
+              {!previewItem.externalMatch && previewItem.link && (
+                <a
+                  href={previewItem.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="kb-btn-outline"
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, textDecoration: 'none' }}
+                >
+                  <span>Read original source</span>
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

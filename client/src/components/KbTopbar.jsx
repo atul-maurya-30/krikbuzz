@@ -1,13 +1,9 @@
 import React from 'react';
 import { Bell, LogIn, Shield, User } from 'lucide-react';
 
-const TABS = [
+const HEADER_TABS = [
   { id: 'commentary', label: 'Commentary' },
   { id: 'scorecard', label: 'Scorecard' },
-  { id: 'predictions', label: 'Predictions' },
-  { id: 'chat', label: 'Fan Chat' },
-  { id: 'ask', label: 'Ask AI' },
-  { id: 'leaderboard', label: 'Leaderboard' },
   { id: 'news', label: 'News' }
 ];
 
@@ -18,8 +14,8 @@ export function KbTopbar({
   user,
   onLogout,
   onOpenAuth,
-  activeTab,
-  onTabChange
+  mainTab,
+  onMainTabChange
 }) {
   const isLive = wsStatus === 'live';
   const statusLabel = isLive ? 'LIVE' : wsStatus === 'offline' ? 'OFFLINE' : 'UPDATING';
@@ -27,12 +23,27 @@ export function KbTopbar({
   return (
     <header className="kb-header">
       <div className="kb-header__inner">
-        <div className="kb-header__brand">
-          <span className="kb-header__wordmark">krikbuzz</span>
-          <span className="kb-live-pill" aria-live="polite">
-            {isLive && <span className="kb-live-pill__dot" aria-hidden="true" />}
-            {statusLabel}
-          </span>
+        <div className="kb-header__left">
+          <div className="kb-header__brand">
+            <span className="kb-header__wordmark">krikbuzz</span>
+            <span className="kb-live-pill" aria-live="polite">
+              {isLive && <span className="kb-live-pill__dot" aria-hidden="true" />}
+              {statusLabel}
+            </span>
+          </div>
+
+          <nav className="kb-header__nav" aria-label="Primary sections">
+            {HEADER_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onMainTabChange?.(t.id)}
+                className={`kb-header__nav-btn ${mainTab === t.id ? 'kb-header__nav-btn--active' : ''}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
         </div>
 
         <div className="kb-header__controls">
@@ -64,21 +75,6 @@ export function KbTopbar({
           )}
         </div>
       </div>
-
-      <nav className="kb-subnav" aria-label="Match sections">
-        <div className="kb-subnav__inner">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onTabChange(t.id)}
-              className={`kb-subnav__tab ${activeTab === t.id ? 'kb-subnav__tab--active' : ''}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </nav>
     </header>
   );
 }

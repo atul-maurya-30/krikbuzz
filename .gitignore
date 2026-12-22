@@ -6,5 +6,7 @@ node_modules/
 *.db-shm
 *.db-wal
 *.sqlite
+bbd-cache.json
+bbd-cache.json.tmp
 client/dist/
 .DS_Store

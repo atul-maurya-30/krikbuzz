@@ -7,9 +7,9 @@ Architecture notes: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## What the app does
 
-The server runs a continuous ball simulator for match `demo` (10 overs per innings, looping forever across incrementing `cycle` numbers while `seq` keeps rising monotonically). Every ball is written to storage atomically before it is broadcast over WebSocket, so the scoreboard, full batting and bowling scorecard, predictions, and Q&A all stay tied to the same delivery history.
+The server runs a continuous ball simulator for match `demo` (20 overs per innings, looping forever across incrementing `cycle` numbers while `seq` keeps rising monotonically). Every ball is written to storage atomically before it is broadcast over WebSocket, so the scoreboard, full batting and bowling scorecard, predictions, and Q&A all stay tied to the same delivery history.
 
-Ball pacing varies by delivery type and bowler within the problem statement's 3-second ceiling (2400 to 2550 ms for spin dots and singles, 2550 to 2700 ms for pace dots and singles, 2650 to 2750 ms for doubles and extras, 2750 to 2850 ms for fours, 2850 to 2920 ms for sixes, and 2920 to 2950 ms for over ends, wickets, and umpire reviews). Setting `REALISTIC_PACE=true` switches to a slower 5 to 22 second showcase scale for local demos only.
+Ball pacing varies by delivery type and bowler on a realistic 5 to 22 second scale. The scoreboard remains derived from each stored delivery and updates in delivery order. This makes the demo feel less rushed, but it intentionally does not meet the problem statement's ≤3 second simulator cadence.
 
 Seven tabs sit below the sticky scoreboard.
 
@@ -20,6 +20,7 @@ Seven tabs sit below the sticky scoreboard.
 - Ask AI answers questions using only the database-computed scoreboard JSON (`POST /api/matches/:id/ask`), refuses questions the recorded data cannot answer, strips any `<think>` blocks, and supports browser voice input through the Web Speech API.
 - Leaderboard displays all-time rankings (`Rank`, `Fan`, `Exact Hits`, `Points`), updated over WebSocket after each scored over.
 - News displays real cricket headlines fetched legally from official public RSS feeds (`GET /api/news`, BBC Sport Cricket primary with ESPNcricinfo failover, cached 15 minutes).
+- World Live displays cached real cricket match scores and completed innings scorecards from the configured data API without exposing a provider key in the browser. The required demo scoreboard remains on its own sequenced simulator stream.
 
 Boundaries (`4` and `6`) and wickets trigger a compact inline CSS and SVG animation inside the scoreboard header (skipped on initial page replay and disabled under `prefers-reduced-motion`).
 
@@ -42,6 +43,7 @@ AI calls go to Groq using dedicated per-task model pools (`qwen/qwen3.8-27b` for
 - `POST /api/matches/:id/chat` accepts `{ text }` and returns `201 { message }` (`400`, `401`, `404`, `422` abusive, `429` rate limited).
 - `POST /api/matches/:id/ask` accepts `{ question }` and returns `200 { answer }` (`400`, `404`, `429`).
 - `POST /api/matches/:id/simulate` is admin only and returns `200` (`400`, `401`, `403` for `fan`, `404`).
+- `GET /api/live/matches` returns cached external match summaries; `GET /api/live/matches/:matchId` returns cached match state and a completed scorecard when available. `GET /api/live/health` exposes server-side quota and polling state.
 
 ## Local setup
 
@@ -72,7 +74,7 @@ In the auth modal, Continue as Guest signs into the `fan` account. Admin login s
 
 ## Environment variables (`.env.example`)
 
-Only secrets and deployment flags live in `.env`. Match length (`10` overs), variable pacing (`2400` to `2950` ms), cycle retention (`10`), replay batch size (`300`), and AI model pools/quotas are hardcoded in `server/config.js` so stale host env vars cannot override them.
+Only secrets and deployment flags live in `.env`. Match length (`20` overs), variable pacing (`2400` to `2950` ms), cycle retention (`10`), replay batch size (`300`), and AI model pools/quotas are hardcoded in `server/config.js` so stale host env vars cannot override them.
 
 - `PORT` sets the HTTP/WS port (default `3000`).
 - `JWT_SECRET` signs Bearer tokens (required when `NODE_ENV=production`).
@@ -80,18 +82,20 @@ Only secrets and deployment flags live in `.env`. Match length (`10` overs), var
 - `ALLOWED_ORIGINS` sets an optional comma-separated CORS allowlist.
 - `MONGODB_URI` and `MONGODB_DB_NAME` connect to MongoDB Atlas (leave `MONGODB_URI` blank locally for `node:sqlite`).
 - `REDIS_URL` enables optional Redis Pub/Sub across multiple WebSocket instances (G1).
+- `BIGBALLSDATA_API_KEY` enables server-side match polling. The provider URL (`https://api.bigballsdata.com`), daily request ceiling (`1000`), reserve (`50`), minimum poll target (`15` seconds), and idle interval (`3600` seconds) are hardcoded in `server/config.js`; active polling stretches to fit the remaining UTC budget. Redis stores the shared hot cache and quota when configured; `bbd-cache.json` is the single-instance fallback.
 - `GROQ_API_KEY` configures Groq primary LLM access.
 - `GEMINI_API_KEY` configures Gemini failover (`gemini-3.5-flash-lite`).
 
 ## Feature status
 
 - M1 Auth and roles is complete and verified locally (`signup`, `login`, server-enforced `fan`/`admin`, `401` expiry handling).
-- M2 Live feed is complete (`seq`, legal-ball-only overs, wide/no-ball rules, Innings 1 target display during chase, Scorecard tab, live Render ticking verified).
+- M2 sequencing, legal-ball-only overs, wide/no-ball rules, and scorecard math are implemented. The demo now uses realistic 5–22 second pacing, so it does not meet the problem statement's ≤3 second simulator cadence.
 - M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 498 ms max spread; mid-replay race and multi-batch pagination implemented).
 - M4 Predictions and leaderboard is complete and verified end-to-end against both isolated SQLite tests and MongoDB Atlas (`201`, `409` duplicate/locked, automatic `10`/`3`/`0` scoring, live leaderboard push).
 - M5 Fan chat is complete and tested locally (`400` validation before rate limiter, `422` moderation, `429` 5-per-10s limit, `404` for unknown match).
 - M6 AI features is complete with one quota caveat. Commentary defaults to `COMMENTARY_LLM_MODE=events` (calling Groq on fours, sixes, wickets, and no-balls up to 40/day, and deterministic ball-only templates on routine balls) so Groq's 100 requests-per-day free pools stay available for Ask and Moderation.
 - M7 Product quality is complete in code (`kb-` CSS, loading/empty/error states, ARIA labels, 44 px touch targets, `prefers-reduced-motion`, Escape-dismissible auth modal).
+- Optional real-match cache and scorecard UI are implemented behind separate `/api/live/*` routes. Provider behavior and production Redis configuration still need end-to-end verification; this data does not replace `demo`.
 - G1 Redis Pub/Sub is verified across 2 local server instances sharing `REDIS_URL` (`PORT=3090` with `ENABLE_SIMULATOR=true`, `PORT=3091` with `ENABLE_SIMULATOR=false`; a WebSocket client connected only to `:3091` received live ball `seq: 3025` from `:3090` through `krikbuzz:broadcast`).
 - G2 AI innings summary generates 3 concise bullets asynchronously on innings end using `openai/gpt-oss-120b` with a deterministic fallback.
 - Bonus features are implemented in code: offline PWA scorecard caching via `client/public/sw.js` (public `GET /api/matches` plus `kb_offline_demo` and icons), foreground Service Worker wicket notifications (requires an open tab, not background VAPID push), and Voice Ask via the Web Speech API. Real browser verification of offline reload, notifications, and voice input on the live URL is still recommended before final submission.
