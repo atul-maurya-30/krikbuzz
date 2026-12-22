@@ -5,6 +5,7 @@
 html, body {
   margin: 0;
   padding: 0;
+  overflow-x: clip;
   background: var(--kb-bg);
   color: var(--kb-text);
   font-family: var(--kb-font-sans);
@@ -107,7 +108,9 @@ select:focus-visible {
 .kb-live-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  min-width: 68px;
   padding: 2px 6px;
   border-radius: var(--kb-radius-sm);
   background: var(--kb-white);
@@ -116,6 +119,8 @@ select:focus-visible {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .kb-live-pill__dot {
@@ -237,7 +242,7 @@ select:focus-visible {
 .kb-main {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 12px 10px 76px;
+  padding: 12px 10px calc(88px + env(safe-area-inset-bottom));
   display: grid;
   gap: 12px;
 }
@@ -418,6 +423,7 @@ select:focus-visible {
 
 .kb-mobile-nav__btn {
   border: none;
+  border-top: 2px solid transparent;
   background: transparent;
   color: var(--kb-text-muted);
   min-height: 56px;
@@ -433,6 +439,7 @@ select:focus-visible {
 
 .kb-mobile-nav__btn--active {
   color: var(--kb-emerald);
+  border-top-color: var(--kb-emerald);
 }
 
 /* Cards */
@@ -785,20 +792,27 @@ select:focus-visible {
 }
 
 .kb-ai-drawer {
-  width: min(360px, calc(100vw - 24px));
-  height: min(480px, calc(100dvh - 150px));
-  border-radius: 10px;
-  box-shadow: var(--kb-shadow-xl);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  border: none;
   overflow: hidden;
-  border: 1px solid var(--kb-border);
   background: var(--kb-surface);
+  display: flex;
+  flex-direction: column;
 }
 
 .kb-ai-drawer__panel {
   height: 100%;
+  max-height: none;
   border: none;
   box-shadow: none;
   border-radius: 0;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .kb-ai-drawer__header {
@@ -1589,9 +1603,6 @@ select:focus-visible {
   .kb-ai-fab-wrap {
     right: 20px;
     bottom: 20px;
-  }
-  .kb-ai-drawer {
-    height: min(480px, calc(100dvh - 104px));
   }
   .kb-main {
     padding: 16px 16px 32px;

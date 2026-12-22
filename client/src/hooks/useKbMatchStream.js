@@ -44,6 +44,10 @@ export function useKbMatchStream({
     }
 
     function connect() {
+      if (!navigator.onLine) {
+        setWsStatus('offline');
+        return;
+      }
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${proto}//${window.location.host}/ws?matchId=${matchId}&since=${lastSeqRef.current}`;
       setWsStatus(attempt > 0 ? 'reconnecting' : 'connecting');
@@ -97,16 +101,36 @@ export function useKbMatchStream({
 
       ws.onclose = () => {
         if (closedByUser) return;
+        if (!navigator.onLine) {
+          setWsStatus('offline');
+          return;
+        }
         attempt += 1;
         const delay = Math.min(8000, 1000 * 2 ** Math.min(attempt - 1, 3));
-        setWsStatus(navigator.onLine ? 'reconnecting' : 'offline');
+        setWsStatus('reconnecting');
         reconnectTimer = setTimeout(connect, delay);
       };
     }
 
+    function handleOnline() {
+      clearTimeout(reconnectTimer);
+      attempt = Math.max(attempt, 1);
+      connect();
+    }
+
+    function handleOffline() {
+      clearTimeout(reconnectTimer);
+      setWsStatus('offline');
+      ws?.close();
+    }
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
     connect();
     return () => {
       closedByUser = true;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       clearTimeout(reconnectTimer);
       ws?.close();
     };
