@@ -39,7 +39,7 @@ export function getNextBallDelayMs(
   ball,
   { realisticPace = config.realisticPace, maxIntervalMs = config.simulatorIntervalMs, rand } = {}
 ) {
-  if (!ball) return realisticPace ? 6000 : Math.min(2000, maxIntervalMs);
+  if (!ball) return realisticPace ? 8000 : Math.min(2000, maxIntervalMs);
 
   const isSpin = SPIN_BOWLERS.has(ball.bowler);
   const isOverComplete = ball.isLegal !== false && ball.ballInOver === 6;
@@ -49,20 +49,20 @@ export function getNextBallDelayMs(
   if (ball.isWicket) {
     const isDrsReview = r < 0.3;
     delay = realisticPace
-      ? (isDrsReview ? pickInRange(18_000, 22_000, r) : pickInRange(15_000, 18_000, r))
+      ? (isDrsReview ? pickInRange(30_000, 35_000, r) : pickInRange(25_000, 30_000, r))
       : (isDrsReview ? 2950 : pickInRange(2920, 2950, r));
   } else if (ball.runs === 6) {
-    delay = realisticPace ? pickInRange(11_000, 13_000, r) : pickInRange(2850, 2920, r);
+    delay = realisticPace ? pickInRange(21_000, 25_000, r) : pickInRange(2850, 2920, r);
   } else if (ball.runs === 4) {
-    delay = realisticPace ? pickInRange(9500, 11_000, r) : pickInRange(2750, 2850, r);
+    delay = realisticPace ? pickInRange(18_000, 21_000, r) : pickInRange(2750, 2850, r);
   } else if (isOverComplete) {
-    delay = realisticPace ? 12_000 : pickInRange(2920, 2950, r);
+    delay = realisticPace ? pickInRange(22_000, 26_000, r) : pickInRange(2920, 2950, r);
   } else if (ball.extraType || ball.runs === 2) {
-    delay = realisticPace ? pickInRange(9000, 10_000, r) : pickInRange(2650, 2750, r);
+    delay = realisticPace ? pickInRange(16_000, 19_000, r) : pickInRange(2650, 2750, r);
   } else if (isSpin) {
-    delay = realisticPace ? pickInRange(5000, 6000, r) : pickInRange(2400, 2550, r);
+    delay = realisticPace ? pickInRange(10_000, 13_000, r) : pickInRange(2400, 2550, r);
   } else {
-    delay = realisticPace ? pickInRange(8000, 9000, r) : pickInRange(2550, 2700, r);
+    delay = realisticPace ? pickInRange(14_000, 17_000, r) : pickInRange(2550, 2700, r);
   }
 
   return realisticPace ? delay : Math.min(delay, maxIntervalMs);
@@ -297,15 +297,15 @@ export function startSimulator(matchId = 'demo', intervalMs = config.simulatorIn
       if (!timers.has(matchId)) return;
       let nextDelay = config.realisticPace ? 10_000 : intervalMs;
       try {
-        // Keep the lease TTL longer than the max realistic ball sleep (22s) so a sleeping leader never gets preempted.
-        const isLeader = await acquireSimulatorLease(35_000);
+        // Keep the lease TTL longer than the max realistic ball sleep (35s) so a sleeping leader never gets preempted.
+        const isLeader = await acquireSimulatorLease(45_000);
         if (isLeader) {
           const savedBall = await stepSimulation(matchId);
           nextDelay = getNextBallDelayMs(savedBall, {
             realisticPace: config.realisticPace,
             maxIntervalMs: intervalMs
           });
-          await acquireSimulatorLease(Math.max(35_000, nextDelay + 10_000));
+          await acquireSimulatorLease(Math.max(45_000, nextDelay + 15_000));
         }
       } catch (err) {
         console.error('[Simulator]', err.message);

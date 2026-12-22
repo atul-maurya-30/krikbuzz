@@ -29,7 +29,7 @@ test('polling pauses at the reserved daily budget', () => {
 
 test('demo uses realistic delivery timing by default', () => {
   assert.equal(config.realisticPace, true);
-  assert.equal(getNextBallDelayMs(null), 6000);
+  assert.equal(getNextBallDelayMs(null), 8000);
   const six = getNextBallDelayMs({ runs: 6, isLegal: true, isWicket: false, bowler: 'Jasprit Bumrah' }, { rand: 0.5 });
-  assert.ok(six >= 11_000 && six <= 13_000);
+  assert.ok(six >= 21_000 && six <= 25_000);
 });

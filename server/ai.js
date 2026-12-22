@@ -69,7 +69,7 @@ function getRetryCooldownMs(res) {
   return 15_000;
 }
 
-async function callOpenAICompatible({ provider, task = 'default', baseUrl, apiKey, model, systemPrompt, userPrompt, maxTokens, timeoutMs }) {
+async function callOpenAICompatible({ provider, task = 'default', baseUrl, apiKey, model, systemPrompt, userPrompt, maxTokens, timeoutMs, temperature = 0.2 }) {
   const bucket = `${provider}:${task}`;
   if (!apiKey || isCoolingDown(bucket)) return null;
   const controller = new AbortController();
@@ -82,7 +82,7 @@ async function callOpenAICompatible({ provider, task = 'default', baseUrl, apiKe
         { role: 'user', content: userPrompt }
       ],
       max_tokens: maxTokens,
-      temperature: 0.2
+      temperature
     };
 
     const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -109,7 +109,7 @@ async function callOpenAICompatible({ provider, task = 'default', baseUrl, apiKe
   }
 }
 
-async function callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task = 'default') {
+async function callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task = 'default', temperature = 0.2) {
   const bucket = `gemini:${task}`;
   if (!config.gemini.apiKey || isCoolingDown(bucket)) return null;
   const controller = new AbortController();
@@ -122,7 +122,7 @@ async function callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task =
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 }
+        generationConfig: { maxOutputTokens: maxTokens, temperature }
       }),
       signal: controller.signal
     });
@@ -141,7 +141,7 @@ async function callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task =
   }
 }
 
-async function callLLM(systemPrompt, userPrompt, { maxTokens = 160, timeoutMs = 4000, task = 'default' } = {}) {
+async function callLLM(systemPrompt, userPrompt, { maxTokens = 160, timeoutMs = 4000, task = 'default', temperature = 0.2 } = {}) {
   // 1. Primary: Groq (dedicated model per task so free-tier 100 RPD pools don't starve Ask/Moderation)
   const groqModels = Array.from(new Set(getGroqModelsForTask(task).filter(Boolean)));
   for (const model of groqModels) {
@@ -155,60 +155,155 @@ async function callLLM(systemPrompt, userPrompt, { maxTokens = 160, timeoutMs = 
       systemPrompt,
       userPrompt,
       maxTokens: effectiveMaxTokens,
-      timeoutMs
+      timeoutMs,
+      temperature
     });
     if (groqText) return groqText;
   }
 
   // 2. Fallback: Gemini
-  return callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task);
+  return callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task, temperature);
+}
+
+const SPIN_NAMES = new Set(['Kuldeep Yadav', 'Adam Zampa']);
+
+function pick(list, seed, offset = 0) {
+  return list[Math.abs(Number(seed || 0) + offset) % list.length];
+}
+
+export function describeDelivery(ball) {
+  const seed = Number(ball.seq || ball.ballInOver || 0);
+  const isSpin = SPIN_NAMES.has(ball.bowler);
+
+  const length = isSpin
+    ? pick(['tossed up', 'flighted', 'flatter', 'on a nagging length'], seed)
+    : pick(['good length', 'short of a length', 'full', 'back of a length', 'length ball'], seed);
+
+  const line = isSpin
+    ? pick(['on middle and off', 'outside off stump', 'turning into leg', 'around fifth stump'], seed, 1)
+    : pick(['outside off stump', 'on the stumps', 'just outside fourth stump', 'angling into the pads'], seed, 1);
+
+  if (ball.isWicket) {
+    return {
+      length,
+      line,
+      shot: pick(['lofted slog', 'ambitious drive', 'pull shot', 'across-the-line heave'], seed, 2),
+      zone: pick(['deep mid-wicket', 'extra cover', 'long-on', 'mid-off'], seed, 3)
+    };
+  }
+  if (ball.runs === 6) {
+    return {
+      length,
+      line,
+      shot: isSpin
+        ? pick(['slog sweep', 'dancing lofted drive', 'inside-out loft', 'heave'], seed, 2)
+        : pick(['clean pull shot', 'lofted straight drive', 'hook shot', 'pick-up flick'], seed, 2),
+      zone: pick(['deep mid-wicket', 'long-on', 'cow corner', 'long-off', 'deep square leg'], seed, 3)
+    };
+  }
+  if (ball.runs === 4) {
+    return {
+      length,
+      line,
+      shot: isSpin
+        ? pick(['crisp sweep', 'inside-out drive', 'late cut', 'cover drive'], seed, 2)
+        : pick(['punchy cover drive', 'crisp square cut', 'whipped flick', 'on-drive'], seed, 2),
+      zone: pick(['extra cover', 'backward point', 'deep square leg', 'mid-wicket', 'third man', 'long-off'], seed, 3)
+    };
+  }
+  if (ball.runs === 0) {
+    return {
+      length,
+      line,
+      shot: pick(['solid forward defence', 'watchful block', 'compact push', 'tentative poke'], seed, 2),
+      zone: pick(['mid-off', 'cover', 'mid-on', 'back to the bowler'], seed, 3)
+    };
+  }
+  return {
+    length,
+    line,
+    shot: pick(['wristy flick', 'soft push', 'guided steer', 'gentle dab', 'nurdl'], seed, 2).replace('nurdl', 'tidy nudge'),
+    zone: pick(['deep square leg', 'long-on', 'backward point', 'mid-wicket', 'fine leg', 'deep cover'], seed, 3)
+  };
 }
 
 export async function generateBallCommentary(ball) {
+  const ctx = describeDelivery(ball);
   const ballFact = {
-    over: `${ball.over - 1}.${ball.ballInOver}`,
     batsman: ball.batsman,
     bowler: ball.bowler,
     runs: ball.runs,
     extras: ball.extras,
     extraType: ball.extraType,
     isWicket: ball.isWicket,
-    wicketType: ball.wicketType
+    wicketType: ball.wicketType,
+    length: ctx.length,
+    line: ctx.line,
+    shot: ctx.shot,
+    zone: ctx.zone
   };
 
   if (canCallCommentaryLLM(ball)) {
     const llmText = await callLLM(
-      'You are a crisp live cricket commentator. Write ONE short complete sentence ending with a period or exclamation mark using ONLY the provided ball JSON. Never invent match totals, weather, or stats not in the JSON.',
+      'You are an energetic live cricket commentator (like Cricbuzz/radio). Write exactly 2 vivid, dramatic sentences (30-50 words total) describing the delivery length/line, shot, and fielding zone from the JSON. Never invent match totals, overs, scores, or weather.',
       JSON.stringify(ballFact),
-      { maxTokens: 160, timeoutMs: 4000, task: 'commentary' }
+      { maxTokens: 220, timeoutMs: 4000, task: 'commentary', temperature: 0.65 }
     );
     if (llmText) {
       const cleaned = llmText.replace(/\s+/g, ' ').replace(/\*\*|__/g, '').trim();
-      if (cleaned.length >= 15 && /[.!?]$/.test(cleaned)) {
+      if (cleaned.length >= 25 && /[.!?]$/.test(cleaned)) {
         return cleaned;
       }
     }
   }
 
+  const seed = Number(ball.seq || 0);
   if (ball.isWicket) {
-    return `OUT! ${ball.bowler} strikes — ${ball.batsman} is dismissed (${ball.wicketType || 'wicket'})!`;
+    const wType = ball.wicketType || 'wicket';
+    return pick([
+      `Drama out in the middle! ${ball.bowler} bowls it ${ctx.length} ${ctx.line}, and ${ball.batsman} falls (${wType}) trying a ${ctx.shot} toward ${ctx.zone}.`,
+      `Huge breakthrough for the bowling side! ${ctx.length} delivery ${ctx.line} from ${ball.bowler} — ${ball.batsman} is gone (${wType}) as the crowd erupts!`,
+      `OUT! ${ball.bowler} wins the battle with a sharp ${ctx.length} ball ${ctx.line}, sending ${ball.batsman} back (${wType}).`
+    ], seed);
   }
   if (ball.extraType === 'wide') {
-    return `Wide ball from ${ball.bowler}, ${ball.extras} extra run added.`;
+    return pick([
+      `Drifting away ${ctx.line} from ${ball.bowler} and the umpire stretches both arms. ${ball.extras} extra run gifted on the wide.`,
+      `Strays too wide from ${ball.bowler}, well out of ${ball.batsman}'s reach. Called wide and ${ball.extras} extra run added to the tally.`
+    ], seed);
   }
   if (ball.extraType === 'noball') {
-    return `No-ball by ${ball.bowler}! ${ball.batsman} takes ${ball.runs} off the bat plus the extra.`;
+    return pick([
+      `Overstepped! ${ball.bowler} sends down a no-ball ${ctx.length} ${ctx.line}, and ${ball.batsman} puts it through ${ctx.zone} for ${ball.runs} plus the extra.`,
+      `Sirens go off — no-ball from ${ball.bowler}! ${ball.batsman} meets it with a ${ctx.shot} into ${ctx.zone} for ${ball.runs} run${ball.runs === 1 ? '' : 's'} off the bat.`
+    ], seed);
   }
   if (ball.runs === 6) {
-    return `MAXIMUM! ${ball.batsman} launches ${ball.bowler} over the ropes for SIX!`;
+    return pick([
+      `Launched into orbit! ${ctx.length} ${ctx.line} from ${ball.bowler} and ${ball.batsman} hammers a huge ${ctx.shot} sailing over ${ctx.zone} for SIX!`,
+      `What a sound off the bat! ${ball.batsman} reads the ${ctx.length} ball early and deposits a towering ${ctx.shot} straight over ${ctx.zone} — MAXIMUM!`,
+      `Stand and deliver! ${ball.bowler} misses the mark ${ctx.line}, and ${ball.batsman} launches it cleanly over ${ctx.zone} into the stands for SIX!`
+    ], seed);
   }
   if (ball.runs === 4) {
-    return `FOUR! ${ball.batsman} threads the gap off ${ball.bowler} to the boundary.`;
+    return pick([
+      `Cracked away in style! ${ball.bowler} offers a ${ctx.length} ball ${ctx.line} and ${ball.batsman} drills a ${ctx.shot} racing past ${ctx.zone} for FOUR.`,
+      `Pure timing from ${ball.batsman}! Meets the ${ctx.length} delivery ${ctx.line} and threads a crisp ${ctx.shot} all the way through ${ctx.zone} for a boundary.`,
+      `Too easy for ${ball.batsman} right now! Punishes ${ball.bowler}'s ${ctx.length} ball with a fierce ${ctx.shot} beating the dive at ${ctx.zone} — FOUR!`
+    ], seed);
   }
   if (ball.runs === 0) {
-    return `Dot ball — ${ball.bowler} keeps it tight to ${ball.batsman}.`;
+    return pick([
+      `Tight stuff from ${ball.bowler}, hitting a ${ctx.length} spot ${ctx.line}. ${ball.batsman} leans in with a ${ctx.shot} toward ${ctx.zone} — no run.`,
+      `${ball.bowler} keeps the pressure on with a ${ctx.length} delivery ${ctx.line}. Met solidly by ${ball.batsman}, straight to the fielder at ${ctx.zone}.`,
+      `Disciplined bowling! ${ctx.length} ${ctx.line} from ${ball.bowler}, and ${ball.batsman} can only offer a ${ctx.shot} toward ${ctx.zone} for a dot.`
+    ], seed);
   }
-  return `${ball.batsman} works ${ball.bowler} away for ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`;
+  return pick([
+    `${ctx.length} ${ctx.line} from ${ball.bowler}. ${ball.batsman} uses a ${ctx.shot} into the gap at ${ctx.zone} to pick up ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`,
+    `Smart batting from ${ball.batsman}! Waits on the ${ctx.length} delivery ${ctx.line} and steers it smoothly toward ${ctx.zone} for ${ball.runs}.`,
+    `${ball.bowler} bowls ${ctx.length} ${ctx.line}, and ${ball.batsman} rotates strike comfortably with a ${ctx.shot} out to ${ctx.zone} for ${ball.runs}.`
+  ], seed);
 }
 
 export async function moderateChatMessage(text) {
