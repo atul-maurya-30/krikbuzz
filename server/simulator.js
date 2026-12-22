@@ -25,9 +25,9 @@ const TEAM_B_BATSMEN = [
   'Marcus Stoinis', 'Tim David', 'Josh Inglis', 'Pat Cummins',
   'Mitchell Starc', 'Adam Zampa', 'Josh Hazlewood'
 ];
-const TEAM_A_BOWLERS = ['Jasprit Bumrah', 'Arshdeep Singh', 'Kuldeep Yadav', 'Hardik Pandya'];
-const TEAM_B_BOWLERS = ['Pat Cummins', 'Mitchell Starc', 'Adam Zampa', 'Josh Hazlewood'];
-const SPIN_BOWLERS = new Set(['Kuldeep Yadav', 'Adam Zampa']);
+const TEAM_A_BOWLERS = ['Jasprit Bumrah', 'Arshdeep Singh', 'Kuldeep Yadav', 'Hardik Pandya', 'Ravindra Jadeja'];
+const TEAM_B_BOWLERS = ['Pat Cummins', 'Mitchell Starc', 'Adam Zampa', 'Josh Hazlewood', 'Glenn Maxwell'];
+const SPIN_BOWLERS = new Set(['Kuldeep Yadav', 'Adam Zampa', 'Ravindra Jadeja', 'Glenn Maxwell']);
 const WICKET_TYPES = ['caught', 'bowled', 'lbw', 'run out'];
 
 function pickInRange(min, max, rand) {
@@ -230,7 +230,9 @@ export function stepSimulation(matchId = 'demo', forcedOutcome = null) {
     const maxOvers = match.oversPerInnings || config.demoOversPerInnings;
 
     const currentInn = sb.inningsList.find((i) => i.innings === sb.currentInnings);
-    const inningsEnded = currentInn && (currentInn.legalBalls >= maxOvers * 6 || currentInn.wickets >= 10);
+    const firstInn = sb.inningsList.find((i) => i.innings === 1);
+    const chaseComplete = sb.currentInnings === 2 && firstInn && currentInn && currentInn.runs >= firstInn.runs + 1;
+    const inningsEnded = currentInn && (currentInn.legalBalls >= maxOvers * 6 || currentInn.wickets >= 10 || chaseComplete);
 
     let innings = sb.currentInnings;
     if (inningsEnded) {
@@ -273,7 +275,9 @@ export function stepSimulation(matchId = 'demo', forcedOutcome = null) {
     }
 
     const newWickets = innStat.wickets + (savedBall.isWicket ? 1 : 0);
-    if (newLegal >= maxOvers * 6 || newWickets >= 10) {
+    const newRuns = Number(innStat.runs || 0) + Number(savedBall.runs || 0) + Number(savedBall.extras || 0);
+    const hitTarget = innings === 2 && firstInn && newRuns >= firstInn.runs + 1;
+    if (newLegal >= maxOvers * 6 || newWickets >= 10 || hitTarget) {
       const { innStat: endedInn, topBatsmen, topBowlers } = getInningsSummaryStats(updatedBalls, match, innings);
       if (endedInn) {
         generateInningsSummary(innings, endedInn, topBatsmen, topBowlers)

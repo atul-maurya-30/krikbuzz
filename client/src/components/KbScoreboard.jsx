@@ -15,6 +15,12 @@ export function KbScoreboard({
 }) {
   const firstInnings = (view.inningsList || []).find((i) => i.innings === 1);
   const showTarget = view.innings === 2 && firstInnings;
+  const target = showTarget ? firstInnings.runs + 1 : 0;
+  const runsNeeded = showTarget ? Math.max(0, target - view.runs) : 0;
+  const ballsRemaining = showTarget ? Math.max(0, view.maxOvers * 6 - view.legalBalls) : 0;
+  const reqRunRate = showTarget && ballsRemaining > 0
+    ? ((runsNeeded / ballsRemaining) * 6).toFixed(2)
+    : '0.00';
   const teamShort = view.battingTeam === 'Australia' ? 'AUS' : 'IND';
   const lastSeenSeqRef = useRef(0);
   const [activeMoment, setActiveMoment] = useState(null);
@@ -74,11 +80,17 @@ export function KbScoreboard({
             </div>
             <div className="kb-score__rates">
               <span>CRR: <strong>{view.runRate}</strong></span>
-              <span>Proj. ({view.maxOvers} ov): <strong>{view.projectedScore}</strong></span>
+              {showTarget ? (
+                <span>RRR: <strong>{reqRunRate}</strong></span>
+              ) : (
+                <span>Proj. ({view.maxOvers} ov): <strong>{view.projectedScore}</strong></span>
+              )}
             </div>
             {showTarget && (
               <div className="kb-score__target">
-                {firstInnings.battingTeam}: {firstInnings.runs}/{firstInnings.wickets} ({firstInnings.overs} ov) · Target: {firstInnings.runs + 1}
+                {runsNeeded > 0
+                  ? `Need ${runsNeeded} off ${ballsRemaining} balls · ${firstInnings.battingTeam}: ${firstInnings.runs}/${firstInnings.wickets} (${firstInnings.overs} ov) · Target: ${target}`
+                  : `Target reached (${target}) · ${firstInnings.battingTeam}: ${firstInnings.runs}/${firstInnings.wickets} (${firstInnings.overs} ov)`}
               </div>
             )}
             {view.lastEventStatus && (

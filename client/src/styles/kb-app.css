@@ -290,6 +290,8 @@ select:focus-visible {
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 92%, transparent 100%);
 }
 
 .kb-scorestrip__inner::-webkit-scrollbar {

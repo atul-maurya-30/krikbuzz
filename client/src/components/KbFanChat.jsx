@@ -6,7 +6,11 @@ function formatTime(iso) {
   if (!iso) return 'Just now';
   const diffSec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
   if (diffSec < 60) return 'Just now';
-  return `${Math.floor(diffSec / 60)}m ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
 }
 
 export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth, onAuthExpired }) {

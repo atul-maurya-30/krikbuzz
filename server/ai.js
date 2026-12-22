@@ -165,10 +165,20 @@ async function callLLM(systemPrompt, userPrompt, { maxTokens = 160, timeoutMs = 
   return callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task, temperature);
 }
 
-const SPIN_NAMES = new Set(['Kuldeep Yadav', 'Adam Zampa']);
+const SPIN_NAMES = new Set(['Kuldeep Yadav', 'Adam Zampa', 'Ravindra Jadeja', 'Glenn Maxwell']);
 
 function pick(list, seed, offset = 0) {
   return list[Math.abs(Number(seed || 0) + offset) % list.length];
+}
+
+function capitalize(text) {
+  if (!text) return '';
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function pickShotZone(pairs, seed) {
+  const chosen = pick(pairs, seed, 2);
+  return { shot: chosen.shot, zone: pick(chosen.zones, seed, 3) };
 }
 
 export function describeDelivery(ball) {
@@ -176,55 +186,74 @@ export function describeDelivery(ball) {
   const isSpin = SPIN_NAMES.has(ball.bowler);
 
   const length = isSpin
-    ? pick(['tossed up', 'flighted', 'flatter', 'on a nagging length'], seed)
-    : pick(['good length', 'short of a length', 'full', 'back of a length', 'length ball'], seed);
+    ? pick(['tossed up', 'flighted', 'flatter', 'nagging length'], seed)
+    : pick(['good length', 'short of a length', 'full', 'back of a length', 'length'], seed);
 
   const line = isSpin
     ? pick(['on middle and off', 'outside off stump', 'turning into leg', 'around fifth stump'], seed, 1)
     : pick(['outside off stump', 'on the stumps', 'just outside fourth stump', 'angling into the pads'], seed, 1);
 
   if (ball.isWicket) {
-    return {
-      length,
-      line,
-      shot: pick(['lofted slog', 'ambitious drive', 'pull shot', 'across-the-line heave'], seed, 2),
-      zone: pick(['deep mid-wicket', 'extra cover', 'long-on', 'mid-off'], seed, 3)
-    };
+    if (ball.wicketType === 'lbw' || ball.wicketType === 'bowled') {
+      return { length, line, shot: 'defensive push', zone: 'the stumps' };
+    }
+    if (ball.wicketType === 'run out') {
+      return { length, line, shot: 'quick single attempt', zone: pick(['mid-off', 'cover', 'mid-wicket'], seed, 3) };
+    }
+    const wicketPairs = [
+      { shot: 'lofted slog', zones: ['deep mid-wicket', 'cow corner'] },
+      { shot: 'ambitious drive', zones: ['extra cover', 'mid-off'] },
+      { shot: 'pull shot', zones: ['deep square leg', 'mid-wicket'] },
+      { shot: 'heave down the ground', zones: ['long-on', 'long-off'] }
+    ];
+    return { length, line, ...pickShotZone(wicketPairs, seed) };
   }
   if (ball.runs === 6) {
-    return {
-      length,
-      line,
-      shot: isSpin
-        ? pick(['slog sweep', 'dancing lofted drive', 'inside-out loft', 'heave'], seed, 2)
-        : pick(['clean pull shot', 'lofted straight drive', 'hook shot', 'pick-up flick'], seed, 2),
-      zone: pick(['deep mid-wicket', 'long-on', 'cow corner', 'long-off', 'deep square leg'], seed, 3)
-    };
+    const sixPairs = isSpin
+      ? [
+          { shot: 'slog sweep', zones: ['deep mid-wicket', 'cow corner'] },
+          { shot: 'lofted straight drive', zones: ['long-on', 'long-off'] },
+          { shot: 'inside-out loft', zones: ['deep extra cover', 'long-off'] }
+        ]
+      : [
+          { shot: 'clean pull shot', zones: ['deep square leg', 'deep mid-wicket'] },
+          { shot: 'lofted straight drive', zones: ['long-on', 'long-off'] },
+          { shot: 'hook shot', zones: ['fine leg', 'deep backward square'] },
+          { shot: 'pick-up flick', zones: ['deep mid-wicket', 'deep square leg'] }
+        ];
+    return { length, line, ...pickShotZone(sixPairs, seed) };
   }
   if (ball.runs === 4) {
-    return {
-      length,
-      line,
-      shot: isSpin
-        ? pick(['crisp sweep', 'inside-out drive', 'late cut', 'cover drive'], seed, 2)
-        : pick(['punchy cover drive', 'crisp square cut', 'whipped flick', 'on-drive'], seed, 2),
-      zone: pick(['extra cover', 'backward point', 'deep square leg', 'mid-wicket', 'third man', 'long-off'], seed, 3)
-    };
+    const fourPairs = isSpin
+      ? [
+          { shot: 'crisp sweep', zones: ['deep square leg', 'fine leg'] },
+          { shot: 'inside-out drive', zones: ['extra cover', 'deep cover'] },
+          { shot: 'late cut', zones: ['third man', 'backward point'] },
+          { shot: 'cover drive', zones: ['extra cover', 'long-off'] }
+        ]
+      : [
+          { shot: 'punchy cover drive', zones: ['extra cover', 'deep cover'] },
+          { shot: 'crisp square cut', zones: ['backward point', 'third man'] },
+          { shot: 'whipped flick', zones: ['deep square leg', 'mid-wicket'] },
+          { shot: 'on-drive', zones: ['mid-on', 'long-on'] }
+        ];
+    return { length, line, ...pickShotZone(fourPairs, seed) };
   }
   if (ball.runs === 0) {
-    return {
-      length,
-      line,
-      shot: pick(['solid forward defence', 'watchful block', 'compact push', 'tentative poke'], seed, 2),
-      zone: pick(['mid-off', 'cover', 'mid-on', 'back to the bowler'], seed, 3)
-    };
+    const dotPairs = [
+      { shot: 'solid forward defence', zones: ['mid-off', 'cover'] },
+      { shot: 'watchful block', zones: ['back to the bowler', 'mid-on'] },
+      { shot: 'compact push', zones: ['cover', 'point'] }
+    ];
+    return { length, line, ...pickShotZone(dotPairs, seed) };
   }
-  return {
-    length,
-    line,
-    shot: pick(['wristy flick', 'soft push', 'guided steer', 'gentle dab', 'nurdl'], seed, 2).replace('nurdl', 'tidy nudge'),
-    zone: pick(['deep square leg', 'long-on', 'backward point', 'mid-wicket', 'fine leg', 'deep cover'], seed, 3)
-  };
+  const rotatePairs = [
+    { shot: 'wristy flick', zones: ['deep square leg', 'fine leg', 'mid-wicket'] },
+    { shot: 'soft push', zones: ['mid-on', 'long-on', 'mid-off'] },
+    { shot: 'guided steer', zones: ['third man', 'backward point'] },
+    { shot: 'gentle dab', zones: ['deep cover', 'backward point'] }
+  ];
+  return { length, line, ...pickShotZone(rotatePairs, seed) };
 }
 
 export async function generateBallCommentary(ball) {
@@ -250,7 +279,7 @@ export async function generateBallCommentary(ball) {
       { maxTokens: 220, timeoutMs: 4000, task: 'commentary', temperature: 0.65 }
     );
     if (llmText) {
-      const cleaned = llmText.replace(/\s+/g, ' ').replace(/\*\*|__/g, '').trim();
+      const cleaned = capitalize(llmText.replace(/\s+/g, ' ').replace(/\*\*|__/g, '').trim());
       if (cleaned.length >= 25 && /[.!?]$/.test(cleaned)) {
         return cleaned;
       }
@@ -260,50 +289,61 @@ export async function generateBallCommentary(ball) {
   const seed = Number(ball.seq || 0);
   if (ball.isWicket) {
     const wType = ball.wicketType || 'wicket';
-    return pick([
-      `Drama out in the middle! ${ball.bowler} bowls it ${ctx.length} ${ctx.line}, and ${ball.batsman} falls (${wType}) trying a ${ctx.shot} toward ${ctx.zone}.`,
-      `Huge breakthrough for the bowling side! ${ctx.length} delivery ${ctx.line} from ${ball.bowler} — ${ball.batsman} is gone (${wType}) as the crowd erupts!`,
-      `OUT! ${ball.bowler} wins the battle with a sharp ${ctx.length} ball ${ctx.line}, sending ${ball.batsman} back (${wType}).`
-    ], seed);
+    if (wType === 'lbw' || wType === 'bowled') {
+      return capitalize(pick([
+        `Huge breakthrough! ${ball.bowler} bowls a ${ctx.length} ball ${ctx.line} and beats ${ball.batsman} — given ${wType}!`,
+        `Timber and drama! ${ball.batsman} is trapped ${wType} by ${ball.bowler}'s sharp ${ctx.length} delivery ${ctx.line}.`
+      ], seed));
+    }
+    if (wType === 'run out') {
+      return capitalize(pick([
+        `Chaos between the wickets! ${ball.batsman} is run out near ${ctx.zone} off ${ball.bowler}'s ${ctx.length} ball.`,
+        `Direct hit at ${ctx.zone}! ${ball.batsman} has to depart run out as the crowd erupts.`
+      ], seed));
+    }
+    return capitalize(pick([
+      `Drama out in the middle! ${ball.bowler} bowls it ${ctx.length} ${ctx.line}, and ${ball.batsman} is caught trying a ${ctx.shot} toward ${ctx.zone}.`,
+      `Huge breakthrough! ${ctx.length} delivery ${ctx.line} from ${ball.bowler} — ${ball.batsman} holes out to ${ctx.zone} off a ${ctx.shot}!`
+    ], seed));
   }
   if (ball.extraType === 'wide') {
-    return pick([
+    return capitalize(pick([
       `Drifting away ${ctx.line} from ${ball.bowler} and the umpire stretches both arms. ${ball.extras} extra run gifted on the wide.`,
       `Strays too wide from ${ball.bowler}, well out of ${ball.batsman}'s reach. Called wide and ${ball.extras} extra run added to the tally.`
-    ], seed);
+    ], seed));
   }
   if (ball.extraType === 'noball') {
-    return pick([
+    return capitalize(pick([
       `Overstepped! ${ball.bowler} sends down a no-ball ${ctx.length} ${ctx.line}, and ${ball.batsman} puts it through ${ctx.zone} for ${ball.runs} plus the extra.`,
       `Sirens go off — no-ball from ${ball.bowler}! ${ball.batsman} meets it with a ${ctx.shot} into ${ctx.zone} for ${ball.runs} run${ball.runs === 1 ? '' : 's'} off the bat.`
-    ], seed);
+    ], seed));
   }
   if (ball.runs === 6) {
-    return pick([
+    return capitalize(pick([
       `Launched into orbit! ${ctx.length} ${ctx.line} from ${ball.bowler} and ${ball.batsman} hammers a huge ${ctx.shot} sailing over ${ctx.zone} for SIX!`,
       `What a sound off the bat! ${ball.batsman} reads the ${ctx.length} ball early and deposits a towering ${ctx.shot} straight over ${ctx.zone} — MAXIMUM!`,
       `Stand and deliver! ${ball.bowler} misses the mark ${ctx.line}, and ${ball.batsman} launches it cleanly over ${ctx.zone} into the stands for SIX!`
-    ], seed);
+    ], seed));
   }
   if (ball.runs === 4) {
-    return pick([
+    return capitalize(pick([
       `Cracked away in style! ${ball.bowler} offers a ${ctx.length} ball ${ctx.line} and ${ball.batsman} drills a ${ctx.shot} racing past ${ctx.zone} for FOUR.`,
       `Pure timing from ${ball.batsman}! Meets the ${ctx.length} delivery ${ctx.line} and threads a crisp ${ctx.shot} all the way through ${ctx.zone} for a boundary.`,
       `Too easy for ${ball.batsman} right now! Punishes ${ball.bowler}'s ${ctx.length} ball with a fierce ${ctx.shot} beating the dive at ${ctx.zone} — FOUR!`
-    ], seed);
+    ], seed));
   }
   if (ball.runs === 0) {
-    return pick([
+    return capitalize(pick([
       `Tight stuff from ${ball.bowler}, hitting a ${ctx.length} spot ${ctx.line}. ${ball.batsman} leans in with a ${ctx.shot} toward ${ctx.zone} — no run.`,
       `${ball.bowler} keeps the pressure on with a ${ctx.length} delivery ${ctx.line}. Met solidly by ${ball.batsman}, straight to the fielder at ${ctx.zone}.`,
       `Disciplined bowling! ${ctx.length} ${ctx.line} from ${ball.bowler}, and ${ball.batsman} can only offer a ${ctx.shot} toward ${ctx.zone} for a dot.`
-    ], seed);
+    ], seed));
   }
-  return pick([
+  return capitalize(pick([
     `${ctx.length} ${ctx.line} from ${ball.bowler}. ${ball.batsman} uses a ${ctx.shot} into the gap at ${ctx.zone} to pick up ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`,
     `Smart batting from ${ball.batsman}! Waits on the ${ctx.length} delivery ${ctx.line} and steers it smoothly toward ${ctx.zone} for ${ball.runs}.`,
     `${ball.bowler} bowls ${ctx.length} ${ctx.line}, and ${ball.batsman} rotates strike comfortably with a ${ctx.shot} out to ${ctx.zone} for ${ball.runs}.`
-  ], seed);
+  ], seed));
 }
 
 export async function moderateChatMessage(text) {
@@ -402,6 +442,14 @@ RULES:
 }
 
 export async function generateInningsSummary(innings, inningsStat, topBatsmen, topBowlers) {
+  const bestBowler = topBowlers[0]
+    ? {
+        name: topBowlers[0].name,
+        wickets: topBowlers[0].wickets,
+        runs: topBowlers[0].runs,
+        overs: `${Math.floor(topBowlers[0].legalBalls / 6)}.${topBowlers[0].legalBalls % 6}`
+      }
+    : null;
   const facts = {
     innings,
     battingTeam: inningsStat.battingTeam,
@@ -410,11 +458,11 @@ export async function generateInningsSummary(innings, inningsStat, topBatsmen, t
     overs: inningsStat.overs,
     runRate: inningsStat.runRate,
     topBatsman: topBatsmen[0] || null,
-    topBowler: topBowlers[0] || null
+    topBowler: bestBowler
   };
 
   const llmSummary = await callLLM(
-    'Summarize this cricket innings in exactly 3 short bullet points (each starting with "• ") using ONLY the provided JSON stats. Never invent numbers.',
+    'Summarize this cricket innings in exactly 3 short bullet points (each starting with "• ") using ONLY the provided JSON stats. Use overs format (e.g. "4.0 overs"), never raw ball counts. Never invent numbers.',
     JSON.stringify(facts),
     { maxTokens: 160, timeoutMs: 8000, task: 'summary' }
   );
@@ -424,7 +472,7 @@ export async function generateInningsSummary(innings, inningsStat, topBatsmen, t
     ? `• Top Scorer: ${facts.topBatsman.name} made ${facts.topBatsman.runs} (${facts.topBatsman.balls}b).`
     : '• Balanced batting effort across the order.';
   const bowlLine = facts.topBowler
-    ? `• Bowling Standout: ${facts.topBowler.name} took ${facts.topBowler.wickets} wicket(s) for ${facts.topBowler.runs} runs.`
+    ? `• Bowling Standout: ${facts.topBowler.name} took ${facts.topBowler.wickets}/${facts.topBowler.runs} in ${facts.topBowler.overs} overs.`
     : '• Disciplined bowling display.';
   return [
     `• Innings ${innings} Total: ${facts.battingTeam} finished on ${facts.runs}/${facts.wickets} in ${facts.overs} overs (RR ${facts.runRate}).`,

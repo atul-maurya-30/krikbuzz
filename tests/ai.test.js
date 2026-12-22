@@ -24,5 +24,15 @@ test('describeDelivery and non-event commentary include shot, length/line, and f
   const text = await generateBallCommentary(ball);
   assert.ok(text.includes(ctx.zone), `expected zone "${ctx.zone}" in: ${text}`);
   assert.ok(text.includes('Steve Smith') && text.includes('Kuldeep Yadav'));
+  assert.match(text, /^[A-Z]/, 'commentary must start with a capital letter');
   assert.match(text, /[.!?]$/);
+});
+
+test('lbw dismissal commentary avoids mismatched lofted shot zones', async () => {
+  const lbw = { seq: 77, bowler: 'Pat Cummins', batsman: 'Virat Kohli', runs: 0, extras: 0, extraType: null, isWicket: true, wicketType: 'lbw' };
+  const ctx = describeDelivery(lbw);
+  assert.equal(ctx.zone, 'the stumps');
+  const text = await generateBallCommentary(lbw);
+  assert.match(text, /^[A-Z]/);
+  assert.ok(!text.includes('pull shot') && !text.includes('mid-off'));
 });
