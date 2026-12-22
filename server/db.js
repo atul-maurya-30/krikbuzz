@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import { MongoClient } from 'mongodb';
 import crypto from 'node:crypto';
 import { config } from './config.js';
@@ -78,6 +77,7 @@ export async function initDb() {
     console.log(`[DB] Connected to MongoDB Atlas (db: ${config.mongodbDbName})`);
   } else {
     useMongo = false;
+    const { DatabaseSync } = await import('node:sqlite');
     sqlite = new DatabaseSync(config.sqlitePath);
     sqlite.exec(`
       PRAGMA journal_mode = WAL;
