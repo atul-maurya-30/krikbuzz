@@ -9,11 +9,11 @@ Architecture notes: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 The server runs a continuous ball simulator for match `demo` (20 overs per innings, looping forever across incrementing `cycle` numbers while `seq` keeps rising monotonically). Every ball is written to storage atomically before it is broadcast over WebSocket, so the scoreboard, full batting and bowling scorecard, predictions, and Q&A all stay tied to the same delivery history.
 
-Ball pacing varies by delivery type and bowler on a realistic 5 to 22 second scale. The scoreboard remains derived from each stored delivery and updates in delivery order. This makes the demo feel less rushed, but it intentionally does not meet the problem statement's ≤3 second simulator cadence.
+Ball pacing uses ICC-scaled variable timing between `2400` and `2950` ms (`realisticPace: false` by default in `server/config.js`), meeting the problem statement's ≤3 second simulator cadence while still giving boundaries, wickets, and over breaks slightly longer pauses than routine deliveries.
 
 Seven tabs sit below the sticky scoreboard.
 
-- Commentary shows the latest 40 deliveries with non-blocking one-line commentary, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
+- Commentary shows the latest 40 deliveries with non-blocking 2-sentence broadcast commentary, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
 - Scorecard builds full batting cards, dismissal status, extras, totals, and bowling figures directly from the match ball stream, followed by both teams' Playing XI squads (India and Australia).
 - Predictions lets signed-in fans pick `0-5`, `6-10`, or `11+` runs for the next over. An over locks as soon as any ball in it exists, duplicate picks return `409`, and completed overs auto-score (`10` exact, `3` adjacent, `0` opposite).
 - Fan Chat broadcasts messages in real time with a 5-message per 10-second sliding rate limit (`429`) and local plus LLM abuse moderation (`422`).
@@ -89,7 +89,7 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 ## Feature status
 
 - M1 Auth and roles is complete and verified locally (`signup`, `login`, server-enforced `fan`/`admin`, `401` expiry handling).
-- M2 sequencing, legal-ball-only overs, wide/no-ball rules, and scorecard math are implemented. The demo now uses realistic 5–22 second pacing, so it does not meet the problem statement's ≤3 second simulator cadence.
+- M2 sequencing, legal-ball-only overs, wide/no-ball rules, and scorecard math are complete (`2400`–`2950` ms variable pacing, meeting the problem statement's ≤3 second simulator cadence).
 - M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 498 ms max spread; mid-replay race and multi-batch pagination implemented).
 - M4 Predictions and leaderboard is complete and verified end-to-end against both isolated SQLite tests and MongoDB Atlas (`201`, `409` duplicate/locked, automatic `10`/`3`/`0` scoring, live leaderboard push).
 - M5 Fan chat is complete and tested locally (`400` validation before rate limiter, `422` moderation, `429` 5-per-10s limit, `404` for unknown match).
@@ -105,7 +105,7 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 ```bash
 npm run lint:css      # Checks kb- / --kb- / kb- keyframe prefixes
 npm run build         # Builds client/dist
-npm test              # Runs unit, replay-race, and contract tests (13/13 passing)
+npm test              # Runs unit, replay-race, and contract tests (20/20 passing)
 node tests/load.ws.js wss://krikbuzz-by-dev-atul.onrender.com
 ```
 

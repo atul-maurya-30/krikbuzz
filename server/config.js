@@ -35,7 +35,7 @@ export const config = {
   // Hardcoded match pacing, retention & replay constants (so stale host env vars cannot override them)
   demoOversPerInnings: isTest ? Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 5)) : 20,
   simulatorIntervalMs: 2950,
-  realisticPace: true,
+  realisticPace: false,
   ballRetentionCycles: isTest ? Math.max(1, Number(process.env.BALL_RETENTION_CYCLES || 2)) : 10,
   maxReplayBalls: 300,
 

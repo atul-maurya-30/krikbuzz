@@ -27,9 +27,12 @@ test('polling pauses at the reserved daily budget', () => {
   assert.equal(calculatePollInterval(1, 950, 43_200), 3_600_000);
 });
 
-test('demo uses realistic delivery timing by default', () => {
-  assert.equal(config.realisticPace, true);
-  assert.equal(getNextBallDelayMs(null), 8000);
-  const six = getNextBallDelayMs({ runs: 6, isLegal: true, isWicket: false, bowler: 'Jasprit Bumrah' }, { rand: 0.5 });
-  assert.ok(six >= 21_000 && six <= 25_000);
+test('demo defaults to spec-safe <=3s pacing and still supports realistic mode', () => {
+  assert.equal(config.realisticPace, false);
+  assert.equal(getNextBallDelayMs(null), 2000);
+  const specSix = getNextBallDelayMs({ runs: 6, isLegal: true, isWicket: false, bowler: 'Jasprit Bumrah' }, { rand: 0.5 });
+  assert.ok(specSix >= 2400 && specSix <= 2950);
+  assert.equal(getNextBallDelayMs(null, { realisticPace: true }), 8000);
+  const realisticSix = getNextBallDelayMs({ runs: 6, isLegal: true, isWicket: false, bowler: 'Jasprit Bumrah' }, { realisticPace: true, rand: 0.5 });
+  assert.ok(realisticSix >= 21_000 && realisticSix <= 25_000);
 });
