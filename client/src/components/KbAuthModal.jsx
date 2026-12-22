@@ -121,7 +121,7 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="fan@krikbuzz.live"
+                placeholder="you@example.com"
                 autoFocus={mode === 'login'}
                 required
               />

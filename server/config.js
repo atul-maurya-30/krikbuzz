@@ -1,6 +1,8 @@
 import 'dotenv/config';
 
-const isProduction = process.env.NODE_ENV === 'production';
+const nodeEnv = process.env.NODE_ENV || 'development';
+const isProduction = nodeEnv === 'production';
+const isTest = nodeEnv === 'test';
 
 if (isProduction && !process.env.JWT_SECRET) {
   throw new Error('Fatal: JWT_SECRET must be set when NODE_ENV=production');
@@ -8,35 +10,39 @@ if (isProduction && !process.env.JWT_SECRET) {
 
 export const config = {
   port: Number(process.env.PORT || 3000),
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   isProduction,
   jwtSecret: process.env.JWT_SECRET || 'dev-krikbuzz-secret-change-in-production',
   mongodbUri: process.env.MONGODB_URI || '',
   mongodbDbName: process.env.MONGODB_DB_NAME || 'krikbuzz',
   sqlitePath: process.env.SQLITE_PATH || './krikbuzz.db',
-  ballRetentionCycles: Math.max(1, Number(process.env.BALL_RETENTION_CYCLES || 3)),
-  maxReplayBalls: Math.max(50, Number(process.env.MAX_REPLAY_BALLS || 300)),
   redisUrl: process.env.REDIS_URL || '',
-  demoOversPerInnings: Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 10)),
-  simulatorIntervalMs: Math.max(500, Number(process.env.SIMULATOR_INTERVAL_MS || 2950)),
-  realisticPace: process.env.REALISTIC_PACE === 'true',
   enableSimulator: process.env.ENABLE_SIMULATOR !== 'false',
   allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+
+  // Hardcoded match pacing, retention & replay constants (so stale host env vars cannot override them)
+  demoOversPerInnings: isTest ? Math.max(1, Number(process.env.DEMO_OVERS_PER_INNINGS || 5)) : 10,
+  simulatorIntervalMs: 2950,
+  realisticPace: false,
+  ballRetentionCycles: isTest ? Math.max(1, Number(process.env.BALL_RETENTION_CYCLES || 2)) : 10,
+  maxReplayBalls: 300,
+
+  // AI provider keys from env; model pools & quotas hardcoded
   groq: {
     apiKey: process.env.GROQ_API_KEY || '',
-    baseUrl: (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
-    model: process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
-    commentaryModel: process.env.GROQ_COMMENTARY_MODEL || 'openai/gpt-oss-20b',
-    moderationModel: process.env.GROQ_MODERATION_MODEL || 'openai/gpt-oss-safeguard-20b',
-    summaryModel: process.env.GROQ_SUMMARY_MODEL || 'openai/gpt-oss-120b'
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'qwen/qwen3.8-27b',
+    commentaryModel: 'openai/gpt-oss-20b',
+    moderationModel: 'openai/gpt-oss-safeguard-20b',
+    summaryModel: 'openai/gpt-oss-120b'
   },
-  commentaryLlmMode: process.env.COMMENTARY_LLM_MODE || 'events',
-  commentaryDailyCap: Math.max(0, Number(process.env.COMMENTARY_DAILY_CAP ?? 40)),
+  commentaryLlmMode: 'events',
+  commentaryDailyCap: 40,
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
-    model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+    model: 'gemini-3.5-flash-lite'
   }
 };

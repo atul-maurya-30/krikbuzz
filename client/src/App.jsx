@@ -13,6 +13,7 @@ import { KbPredictions } from './components/KbPredictions.jsx';
 import { KbFanChat } from './components/KbFanChat.jsx';
 import { KbAskMatch } from './components/KbAskMatch.jsx';
 import { KbLeaderboard } from './components/KbLeaderboard.jsx';
+import { KbNewsFeed } from './components/KbNewsFeed.jsx';
 
 export default function App() {
   const matchId = 'demo';
@@ -21,6 +22,7 @@ export default function App() {
   const [leaderboard, setLeaderboard] = useState([]);
   const [lastOverResult, setLastOverResult] = useState(null);
   const [summaries, setSummaries] = useState([]);
+  const [recentMatches, setRecentMatches] = useState([]);
   const [myPreds, setMyPreds] = useState([]);
   const [tab, setTab] = useState('commentary');
   const [loading, setLoading] = useState(true);
@@ -93,6 +95,9 @@ export default function App() {
       setLastOverResult(null);
       setResetPendingBall(true);
       localStorage.removeItem(`kb_offline_${matchId}`);
+      kbFetch(`/api/matches/${matchId}/summaries`)
+        .then((sData) => setRecentMatches(sData.recentMatches || []))
+        .catch(() => {});
     },
     onReconnect: () => {
       const firstBlank = ballsRef.current.find((b) => !b.commentary);
@@ -154,10 +159,18 @@ export default function App() {
         setChat(cData.messages || []);
         setLeaderboard(lData.leaderboard || []);
         setSummaries(sData.summaries || []);
+        setRecentMatches(sData.recentMatches || []);
       })
       .catch(() => {
         if (active) {
-          setBanner({ tone: 'red', offline: true, text: 'Offline mode. Showing cached scorecard if available.' });
+          const hasSaved = Boolean(localStorage.getItem(`kb_offline_${matchId}`));
+          setBanner({
+            tone: 'green',
+            offline: true,
+            text: hasSaved
+              ? "You're offline. Showing the last saved score."
+              : 'No connection. Reconnect to load the live match.'
+          });
         }
       })
       .finally(() => {
@@ -260,7 +273,7 @@ export default function App() {
           onSimulate={handleSimulate}
         />
 
-        {tab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} />}
+        {tab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />}
         {tab === 'scorecard' && <KbFullScorecard view={view} />}
         {tab === 'predictions' && (
           <KbPredictions
@@ -287,6 +300,7 @@ export default function App() {
         )}
         {tab === 'ask' && <KbAskMatch matchId={matchId} />}
         {tab === 'leaderboard' && <KbLeaderboard leaderboard={leaderboard} currentUserId={user?.id} />}
+        {tab === 'news' && <KbNewsFeed />}
       </main>
 
       <footer className="kb-footer">

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Shield } from 'lucide-react';
 import { KbBallBadge } from './KbBallBadge.jsx';
 import { calcEconomy, calcStrikeRate, formatOvers } from '../utils/kbScoreboard.js';
@@ -16,16 +16,48 @@ export function KbScoreboard({
   const firstInnings = (view.inningsList || []).find((i) => i.innings === 1);
   const showTarget = view.innings === 2 && firstInnings;
   const teamShort = view.battingTeam === 'Australia' ? 'AUS' : 'IND';
+  const lastSeenSeqRef = useRef(0);
+  const [activeMoment, setActiveMoment] = useState(null);
+
+  useEffect(() => {
+    const seq = view.latestSeq || 0;
+    if (seq === 0) return;
+    if (lastSeenSeqRef.current === 0) {
+      lastSeenSeqRef.current = seq;
+      return;
+    }
+    if (seq > lastSeenSeqRef.current) {
+      lastSeenSeqRef.current = seq;
+      if (view.lastEventType) {
+        setActiveMoment({ seq, type: view.lastEventType });
+      }
+    }
+  }, [view.latestSeq, view.lastEventType]);
+
+  useEffect(() => {
+    if (!activeMoment) return;
+    const t = setTimeout(() => setActiveMoment(null), 2400);
+    return () => clearTimeout(t);
+  }, [activeMoment]);
+
+  const momentLabel =
+    activeMoment?.type === 'six'
+      ? 'SIX!'
+      : activeMoment?.type === 'four'
+      ? 'FOUR!'
+      : activeMoment?.type === 'wicket'
+      ? 'WICKET!'
+      : '';
 
   return (
     <section className="kb-card" aria-label="Live Scoreboard">
       <div className="kb-card__header">
         <div className="kb-score__title">
-          {match?.title || 'IND vs AUS · T20 Live Demo'} · Innings {view.innings}
-          <span className="kb-score__subtitle">{view.maxOvers}-over format</span>
+          {match?.title || 'IND vs AUS · T20 Live'} · Innings {view.innings}
+          <span className="kb-score__subtitle">{view.maxOvers} overs</span>
         </div>
         <span className="kb-score__status">
-          {wsStatus === 'live' ? 'In Progress' : 'Reconnecting...'}
+          {wsStatus === 'live' ? 'In Progress' : wsStatus === 'offline' ? 'Offline' : 'Loading...'}
         </span>
       </div>
 
@@ -50,8 +82,31 @@ export function KbScoreboard({
               </div>
             )}
             {view.lastEventStatus && (
-              <div className="kb-muted" style={{ width: '100%' }} aria-live="polite">
-                {view.lastEventStatus}
+              <div className="kb-score__status-row" aria-live="polite">
+                <span className="kb-muted">{view.lastEventStatus}</span>
+                {activeMoment && (
+                  <span
+                    key={activeMoment.seq}
+                    className={`kb-moment kb-moment--${activeMoment.type}`}
+                  >
+                    {(activeMoment.type === 'four' || activeMoment.type === 'six') && (
+                      <svg className="kb-moment__svg" viewBox="0 0 34 26" width="34" height="26" aria-hidden="true">
+                        <g className="kb-moment__bat">
+                          <rect x="6" y="4" width="5" height="15" rx="1.5" fill="currentColor" />
+                          <rect x="7.5" y="0.5" width="2" height="4.5" rx="1" fill="currentColor" />
+                        </g>
+                        <circle
+                          className={`kb-moment__ball kb-moment__ball--${activeMoment.type}`}
+                          cx="14"
+                          cy="16"
+                          r="2.8"
+                          fill="currentColor"
+                        />
+                      </svg>
+                    )}
+                    <span>{momentLabel}</span>
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -176,7 +231,7 @@ export function KbScoreboard({
                   End Innings
                 </button>
                 <button type="button" disabled={simBusy} className="kb-admin-bar__btn" onClick={() => onSimulate({ action: 'reset' })}>
-                  New Cycle
+                  New Match
                 </button>
               </div>
             </div>

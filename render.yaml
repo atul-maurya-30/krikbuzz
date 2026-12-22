@@ -11,18 +11,8 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      - key: DEMO_OVERS_PER_INNINGS
-        value: "10"
-      - key: SIMULATOR_INTERVAL_MS
-        value: "2950"
-      - key: REALISTIC_PACE
-        value: "false"
       - key: ENABLE_SIMULATOR
         value: "true"
-      - key: BALL_RETENTION_CYCLES
-        value: "3"
-      - key: MAX_REPLAY_BALLS
-        value: "300"
       - key: ALLOWED_ORIGINS
         sync: false
       - key: MONGODB_URI
@@ -33,19 +23,5 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
-      - key: GROQ_MODEL
-        value: qwen/qwen3.8-27b
-      - key: GROQ_COMMENTARY_MODEL
-        value: openai/gpt-oss-20b
-      - key: GROQ_MODERATION_MODEL
-        value: openai/gpt-oss-safeguard-20b
-      - key: GROQ_SUMMARY_MODEL
-        value: openai/gpt-oss-120b
-      - key: COMMENTARY_LLM_MODE
-        value: events
-      - key: COMMENTARY_DAILY_CAP
-        value: "40"
       - key: GEMINI_API_KEY
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.5-flash-lite

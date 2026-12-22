@@ -50,19 +50,19 @@ export function getNextBallDelayMs(
     const isDrsReview = r < 0.3;
     delay = realisticPace
       ? (isDrsReview ? pickInRange(18_000, 22_000, r) : pickInRange(15_000, 18_000, r))
-      : (isDrsReview ? 2950 : pickInRange(2800, 2900, r));
+      : (isDrsReview ? 2950 : pickInRange(2920, 2950, r));
   } else if (ball.runs === 6) {
-    delay = realisticPace ? pickInRange(11_000, 13_000, r) : pickInRange(2550, 2750, r);
+    delay = realisticPace ? pickInRange(11_000, 13_000, r) : pickInRange(2850, 2920, r);
   } else if (ball.runs === 4) {
-    delay = realisticPace ? pickInRange(9500, 11_000, r) : pickInRange(2250, 2450, r);
+    delay = realisticPace ? pickInRange(9500, 11_000, r) : pickInRange(2750, 2850, r);
   } else if (isOverComplete) {
-    delay = realisticPace ? 12_000 : pickInRange(2700, 2850, r);
+    delay = realisticPace ? 12_000 : pickInRange(2920, 2950, r);
   } else if (ball.extraType || ball.runs === 2) {
-    delay = realisticPace ? pickInRange(9000, 10_000, r) : pickInRange(2050, 2250, r);
+    delay = realisticPace ? pickInRange(9000, 10_000, r) : pickInRange(2650, 2750, r);
   } else if (isSpin) {
-    delay = realisticPace ? pickInRange(5000, 6000, r) : pickInRange(1250, 1500, r);
+    delay = realisticPace ? pickInRange(5000, 6000, r) : pickInRange(2400, 2550, r);
   } else {
-    delay = realisticPace ? pickInRange(8000, 9000, r) : pickInRange(1750, 2050, r);
+    delay = realisticPace ? pickInRange(8000, 9000, r) : pickInRange(2550, 2700, r);
   }
 
   return realisticPace ? delay : Math.min(delay, maxIntervalMs);

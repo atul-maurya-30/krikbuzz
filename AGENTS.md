@@ -28,10 +28,10 @@ Before adding, keeping, or changing any feature, UI control, endpoint, env var, 
 
 ## 3. Deployment & Runtime Constraints
 - **Local Dev:** Unified server at `http://localhost:3000` (API + WS + built UI); Vite dev server at `http://localhost:5173` proxies `/api` and `/ws` to `:3000`.
-- **Production Target:** **Render Web Service** (single origin serving UI, `/api/*`, and `/ws`).
+- **Production Target:** **Render Web Service** (single origin serving UI, `/api/*`, and `/ws`) — live at `https://krikbuzz-by-dev-atul.onrender.com/`.
 - **Vercel Hard Rule:** Never deploy `/ws` or the background ball simulator to Vercel Serverless Functions.
 - **DB Expiry Rule:** Do NOT use Render's 30-day free PostgreSQL for the live link (21 Dec → 31 Jan is 41 days). Use **MongoDB Atlas** (`MONGODB_URI`).
-- **Always-Live `demo` Match:** Emits 1 ball every `2.5s` (`SIMULATOR_INTERVAL_MS=2500`, ≤ 3s requirement), `5` overs/innings (`DEMO_OVERS_PER_INNINGS=5`), looping forever across incrementing `cycle` numbers.
+- **Always-Live `demo` Match:** Emits 1 ball with ICC-scaled variable pacing (`2400–2950ms`, `SIMULATOR_INTERVAL_MS=2950`, ≤ 3s requirement), `10` overs/innings (`DEMO_OVERS_PER_INNINGS=10`), retaining `10` recent cycles (`BALL_RETENTION_CYCLES=10`), looping forever across incrementing `cycle` numbers.
 - **Incognito Ready:** Fresh incognito visit must show the live `demo` match immediately without login or manual setup.
 - **Multi-Instance Simulator Safety:** Set `ENABLE_SIMULATOR=true` on **one** primary instance only and `ENABLE_SIMULATOR=false` on replicas when scaling to 2 instances with Redis Pub/Sub.
 

@@ -139,7 +139,7 @@ export function KbPredictions({
 
       {myPreds.length > 0 && (
         <div className="kb-card kb-card__pad">
-          <strong style={{ display: 'block', marginBottom: 6, fontSize: '0.86rem' }}>Your Picks (Current Cycle)</strong>
+          <strong style={{ display: 'block', marginBottom: 6, fontSize: '0.86rem' }}>Your Picks (This Match)</strong>
           <div className="kb-picks-list">
             {myPreds.map((p) => (
               <div key={p.id}>

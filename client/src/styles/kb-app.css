@@ -1105,6 +1105,90 @@ select:focus-visible {
   font-size: 0.78rem;
 }
 
+/* Inline Boundary & Wicket Moment Animation */
+@keyframes kb-bat-swing {
+  0% { transform: rotate(-32deg); }
+  30% { transform: rotate(46deg); }
+  60% { transform: rotate(18deg); }
+  100% { transform: rotate(8deg); }
+}
+
+@keyframes kb-ball-four {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  75% { transform: translate(17px, -2px) scale(0.95); opacity: 1; }
+  100% { transform: translate(20px, -2px) scale(0.75); opacity: 0; }
+}
+
+@keyframes kb-ball-six {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  45% { transform: translate(9px, -13px) scale(1.05); opacity: 1; }
+  80% { transform: translate(18px, -15px) scale(0.85); opacity: 0.9; }
+  100% { transform: translate(21px, -10px) scale(0.65); opacity: 0; }
+}
+
+@keyframes kb-moment-pop {
+  0% { transform: scale(0.86); opacity: 0; }
+  20% { transform: scale(1.05); opacity: 1; }
+  40% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.kb-score__status-row {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kb-moment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 2px 6px;
+  border-radius: var(--kb-radius-pill);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--kb-white);
+  animation: kb-moment-pop 0.45s ease-out both;
+}
+
+.kb-moment--four {
+  background: var(--kb-blue);
+}
+
+.kb-moment--six {
+  background: var(--kb-emerald);
+}
+
+.kb-moment--wicket {
+  background: var(--kb-red);
+  padding-left: 10px;
+}
+
+.kb-moment__svg {
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.kb-moment__bat {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+  animation: kb-bat-swing 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kb-moment__ball--four {
+  animation: kb-ball-four 0.9s ease-out 0.14s both;
+}
+
+.kb-moment__ball--six {
+  animation: kb-ball-six 1.05s cubic-bezier(0.2, 0.7, 0.3, 1) 0.14s both;
+}
+
 /* Responsive Breakpoints (Mobile-First 360px+ -> 640px -> 768px) */
 @media (min-width: 640px) {
   .kb-header__inner {
@@ -1141,7 +1225,11 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .kb-live-pill__dot,
   .kb-feed__pending,
-  .kb-btn-icon--listening {
+  .kb-btn-icon--listening,
+  .kb-moment,
+  .kb-moment__bat,
+  .kb-moment__ball--four,
+  .kb-moment__ball--six {
     animation: none;
   }
 }

@@ -21,12 +21,14 @@ import {
   insertChatMessage,
   getRecentChat,
   getInningsSummaries,
+  getRecentMatchSummaries,
   isDuplicateError
 } from './db.js';
 import { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin } from './auth.js';
 import { computeScoreboard, VALID_BUCKETS } from './cricket.js';
 import { createSlidingRateLimiter } from './rateLimit.js';
 import { moderateChatMessage, answerMatchQuestion } from './ai.js';
+import { getCricketNews } from './news.js';
 import { attachWebSocketServer, broadcastToMatch, initRedisPubSub } from './wsHub.js';
 import {
   startSimulator,
@@ -292,7 +294,19 @@ export function createApp() {
     try {
       const match = await getMatchById(req.params.id);
       if (!match) return res.status(404).json({ error: 'Match not found' });
-      res.json({ summaries: await getInningsSummaries(req.params.id, match.currentCycle) });
+      const [summaries, recentMatches] = await Promise.all([
+        getInningsSummaries(req.params.id, match.currentCycle),
+        getRecentMatchSummaries(req.params.id, match.currentCycle, 5)
+      ]);
+      res.json({ summaries, recentMatches });
+    } catch (err) {
+      return serverError(res, err);
+    }
+  });
+
+  app.get('/api/news', async (_req, res) => {
+    try {
+      res.json(await getCricketNews());
     } catch (err) {
       return serverError(res, err);
     }

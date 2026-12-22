@@ -63,7 +63,7 @@ test('getNextBallDelayMs applies ICC-scaled variable pacing within <= 2950ms in 
   const overEnd = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 1, isWicket: false, isLegal: true, ballInOver: 6 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.5 });
   const wicketDrs = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 0, isWicket: true, isLegal: true, ballInOver: 3 }, { realisticPace: false, maxIntervalMs: 2950, rand: 0.1 });
 
-  assert.ok(spinDot < paceDot && paceDot < four && four < six && six < overEnd && overEnd <= wicketDrs);
+  assert.ok(spinDot >= 2400 && spinDot < paceDot && paceDot < four && four < six && six < overEnd && overEnd <= wicketDrs);
   assert.ok([spinDot, paceDot, four, six, overEnd, wicketDrs].every((ms) => ms <= 2950));
 
   const realSix = getNextBallDelayMs({ bowler: 'Jasprit Bumrah', runs: 6, isWicket: false, isLegal: true, ballInOver: 2 }, { realisticPace: true, rand: 0.5 });

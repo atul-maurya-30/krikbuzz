@@ -1,6 +1,41 @@
 import React from 'react';
 import { calcEconomy, calcStrikeRate, formatOvers } from '../utils/kbScoreboard.js';
 
+const SQUADS = [
+  {
+    team: 'India Playing XI',
+    players: [
+      { name: 'Rohit Sharma', role: 'C · Batter' },
+      { name: 'Shubman Gill', role: 'Batter' },
+      { name: 'Virat Kohli', role: 'Batter' },
+      { name: 'Suryakumar Yadav', role: 'Batter' },
+      { name: 'Rishabh Pant', role: 'WK · Batter' },
+      { name: 'Hardik Pandya', role: 'All-rounder · Pace' },
+      { name: 'Ravindra Jadeja', role: 'All-rounder' },
+      { name: 'Axar Patel', role: 'All-rounder' },
+      { name: 'Kuldeep Yadav', role: 'Bowler · Spin' },
+      { name: 'Jasprit Bumrah', role: 'Bowler · Pace' },
+      { name: 'Arshdeep Singh', role: 'Bowler · Pace' }
+    ]
+  },
+  {
+    team: 'Australia Playing XI',
+    players: [
+      { name: 'Travis Head', role: 'Batter' },
+      { name: 'Mitchell Marsh', role: 'All-rounder' },
+      { name: 'Steve Smith', role: 'Batter' },
+      { name: 'Glenn Maxwell', role: 'All-rounder' },
+      { name: 'Marcus Stoinis', role: 'All-rounder' },
+      { name: 'Tim David', role: 'Batter' },
+      { name: 'Josh Inglis', role: 'WK · Batter' },
+      { name: 'Pat Cummins', role: 'C · Bowler · Pace' },
+      { name: 'Mitchell Starc', role: 'Bowler · Pace' },
+      { name: 'Adam Zampa', role: 'Bowler · Spin' },
+      { name: 'Josh Hazlewood', role: 'Bowler · Pace' }
+    ]
+  }
+];
+
 export function KbFullScorecard({ view }) {
   const inningsList = view.inningsList || [];
 
@@ -102,6 +137,35 @@ export function KbFullScorecard({ view }) {
           </div>
         );
       })}
+
+      <div className="kb-card">
+        <div className="kb-card__header">
+          <span className="kb-card__eyebrow">Playing XI Squads</span>
+          <span className="kb-muted">India vs Australia</span>
+        </div>
+        <div className="kb-stats-grid">
+          {SQUADS.map((sq) => (
+            <div key={sq.team} className="kb-stats-grid__pane">
+              <table className="kb-table">
+                <thead>
+                  <tr>
+                    <th>{sq.team}</th>
+                    <th className="kb-table__num">Role</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sq.players.map((pl) => (
+                    <tr key={pl.name}>
+                      <td className="kb-table__player--soft">{pl.name}</td>
+                      <td className="kb-table__num kb-muted">{pl.role}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

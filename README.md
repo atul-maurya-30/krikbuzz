@@ -1,78 +1,122 @@
 # Krikbuzz Live
 
-A mobile-first, real-time cricket match centre with AI commentary, over predictions, live leaderboard, moderated fan chat, and grounded "Ask the Match" Q&A. Built for **India AI Open · Round 2**.
+Krikbuzz Live is a mobile-first real-time cricket match centre built for India AI Open Round 2 (Full Stack Developer, Build track, solo). Fresh incognito visits open straight onto the live `demo` match without login or manual setup.
 
-## Quick Start (Localhost)
+Live link: https://krikbuzz-by-dev-atul.onrender.com/
+Architecture notes: [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## What the app does
+
+The server runs a continuous ball simulator for match `demo` (10 overs per innings, looping forever across incrementing `cycle` numbers while `seq` keeps rising monotonically). Every ball is written to storage atomically before it is broadcast over WebSocket, so the scoreboard, full batting and bowling scorecard, predictions, and Q&A all stay tied to the same delivery history.
+
+Ball pacing varies by delivery type and bowler within the problem statement's 3-second ceiling (2400 to 2550 ms for spin dots and singles, 2550 to 2700 ms for pace dots and singles, 2650 to 2750 ms for doubles and extras, 2750 to 2850 ms for fours, 2850 to 2920 ms for sixes, and 2920 to 2950 ms for over ends, wickets, and umpire reviews). Setting `REALISTIC_PACE=true` switches to a slower 5 to 22 second showcase scale for local demos only.
+
+Seven tabs sit below the sticky scoreboard.
+
+- Commentary shows the latest 40 deliveries with non-blocking one-line commentary, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
+- Scorecard builds full batting cards, dismissal status, extras, totals, and bowling figures directly from the match ball stream, followed by both teams' Playing XI squads (India and Australia).
+- Predictions lets signed-in fans pick `0-5`, `6-10`, or `11+` runs for the next over. An over locks as soon as any ball in it exists, duplicate picks return `409`, and completed overs auto-score (`10` exact, `3` adjacent, `0` opposite).
+- Fan Chat broadcasts messages in real time with a 5-message per 10-second sliding rate limit (`429`) and local plus LLM abuse moderation (`422`).
+- Ask AI answers questions using only the database-computed scoreboard JSON (`POST /api/matches/:id/ask`), refuses questions the recorded data cannot answer, strips any `<think>` blocks, and supports browser voice input through the Web Speech API.
+- Leaderboard displays all-time rankings (`Rank`, `Fan`, `Exact Hits`, `Points`), updated over WebSocket after each scored over.
+- News displays real cricket headlines fetched legally from official public RSS feeds (`GET /api/news`, BBC Sport Cricket primary with ESPNcricinfo failover, cached 15 minutes).
+
+Boundaries (`4` and `6`) and wickets trigger a compact inline CSS and SVG animation inside the scoreboard header (skipped on initial page replay and disabled under `prefers-reduced-motion`).
+
+## Tech stack
+
+The backend uses Node.js (ESM), Express `4.21.2`, `ws` `8.18.0`, `bcryptjs` `2.4.3`, `jsonwebtoken` `9.0.2`, `cors` `2.8.5`, `dotenv` `16.4.7`, `mongodb` `7.10.1`, and `redis` `4.7.0`. The frontend uses React `19.0.0`, `react-dom` `19.0.0`, `lucide-react` `0.468.0`, and plain CSS with a strict `kb-` prefix enforced by `scripts/lint-css.js`. Vite `6.4.6` builds `client/dist`, which Express serves statically in production. Production data lives in MongoDB Atlas (`MONGODB_URI`, M0 stays active past 31 Jan). When `MONGODB_URI` is empty or holds a placeholder, `server/db.js` lazily imports `node:sqlite` as a zero-config local fallback.
+
+AI calls go to Groq using dedicated per-task model pools (`qwen/qwen3.8-27b` for Ask, `openai/gpt-oss-20b` for key-event commentary, `openai/gpt-oss-safeguard-20b` for moderation, and `openai/gpt-oss-120b` for innings summaries) with failover to Gemini (`gemini-3.5-flash-lite`) and grounded deterministic fallbacks. HTTP `429` responses honor `retry-after` or exhausted daily request headers with a 10 to 60 minute cooldown instead of retrying every 15 seconds.
+
+## API and WebSocket contract
+
+- `GET /api/health` returns `200 { "status": "ok" }`.
+- `POST /api/auth/signup` accepts `{ email, password, name }`, always assigns role `fan`, and returns `201 { token, user }` (`400`, `409`).
+- `POST /api/auth/login` accepts `{ email, password }` and returns `200 { token, user }` (`400`, `401`).
+- `GET /api/matches` returns `{ matches }` including `demo` and `simulatorRunning`.
+- `GET /api/matches/:id/balls?since=<seq>` returns ordered balls after `seq` (`MAX_REPLAY_BALLS=300` cap on `since=0`).
+- `WS /ws?matchId=<id>&since=<seq>` replays missed balls in ascending `seq` order (up to 5 paginated batches when `since > 0`) while buffering live arrivals so reconnects produce zero gaps or duplicates, closing unknown match IDs with code `4404`.
+- `POST /api/matches/:id/predictions` accepts `{ innings, over, bucket }` and returns `201` (`400`, `401`, `404`, `409` locked or duplicate).
+- `GET /api/matches/:id/leaderboard` returns `{ leaderboard }`.
+- `POST /api/matches/:id/chat` accepts `{ text }` and returns `201 { message }` (`400`, `401`, `404`, `422` abusive, `429` rate limited).
+- `POST /api/matches/:id/ask` accepts `{ question }` and returns `200 { answer }` (`400`, `404`, `429`).
+- `POST /api/matches/:id/simulate` is admin only and returns `200` (`400`, `401`, `403` for `fan`, `404`).
+
+## Local setup
 
 ```bash
-# 1. Install dependencies
 npm install
-npm --prefix client install
-
-# 2. Configure environment (optional locally — works out-of-the-box with node:sqlite + grounded fallbacks)
+npm --prefix client install --include=dev
 cp .env.example .env
-
-# 3. Development mode (Express + WS on :3000, Vite dev proxy on :5173)
 npm run dev
 ```
 
-Or run the unified production build on `http://localhost:3000`:
+`npm run dev` runs Express and WebSocket on `http://localhost:3000` and the Vite dev server on `http://localhost:5173` (proxying `/api` and `/ws`). To serve the production build from one port instead:
 
 ```bash
 npm run build
 npm start
 ```
 
-## Test Logins
+On Render, the Build Command must be `npm install && npm --prefix client install --include=dev && npm run build` so Vite installs even when `NODE_ENV=production` is set.
+
+## Test logins
+
 | Role | Email | Password |
 | :--- | :--- | :--- |
-| **Fan** | `fan@krikbuzz.live` | `Fan@123` |
-| **Admin** | `admin@krikbuzz.live` | `Admin@123` |
+| Fan | `fan@krikbuzz.live` | `Fan@123` |
+| Admin | `admin@krikbuzz.live` | `Admin@123` |
 
-## Environment Variables (`.env.example`)
-- `PORT`: Server port (default `3000`)
-- `JWT_SECRET`: Secret for signing Bearer JWTs (required in `NODE_ENV=production`)
-- `DEMO_OVERS_PER_INNINGS`: Overs per `demo` innings (default `5`)
-- `SIMULATOR_INTERVAL_MS`: Simulator ball interval in ms (default `2500`, ≤ 3s requirement)
-- `ENABLE_SIMULATOR`: Toggle simulator (`true` on primary instance only, `false` on replicas for G1)
-- `BALL_RETENTION_CYCLES`: Number of recent cycles kept in DB (default `3`, prevents Atlas M0 512 MB exhaustion over 41 days)
-- `MAX_REPLAY_BALLS`: Max balls returned per replay request (default `300`)
-- `ALLOWED_ORIGINS`: Optional comma-separated CORS allowlist for production cross-origin clients
-- `MONGODB_URI`: MongoDB Atlas connection string (free M0 stays online past 31 Jan; leave blank locally for `node:sqlite` fallback)
-- `MONGODB_DB_NAME`: Database name in MongoDB (default `krikbuzz`)
-- `REDIS_URL`: Optional Redis Pub/Sub URL for G1 multi-instance WS scaling
-- `GROQ_API_KEY` / `GROQ_MODEL`: Primary LLM (`qwen/qwen3.8-27b` for Ask the Match)
-- `GROQ_COMMENTARY_MODEL` / `GROQ_MODERATION_MODEL` / `GROQ_SUMMARY_MODEL`: Dedicated Groq model pools (`openai/gpt-oss-20b`, `openai/gpt-oss-safeguard-20b`, `openai/gpt-oss-120b`) protecting free-tier 100 RPD limits
-- `COMMENTARY_LLM_MODE` / `COMMENTARY_DAILY_CAP`: Defaults to `events` / `40` (uses LLM on boundaries/wickets/no-balls up to 40/day; deterministic ball-only templates for other balls so Ask & Moderation never hit 429)
-- `GEMINI_API_KEY` / `GEMINI_MODEL`: Backup LLM failover (`gemini-3.5-flash-lite`)
+In the auth modal, Continue as Guest signs into the `fan` account. Admin login stays strictly behind the normal email and password form.
 
-## Feature Status
-- **M1 Auth & Roles**: Signup/login with Bearer JWT; `fan` & `admin` enforced server-side; UI handles expired `401` sessions cleanly.
-- **M2 Live Feed**: Monotonic `seq`, legal-ball-only overs, cricket laws for wides/no-balls, `demo` simulator (2.5s / 5 overs), Innings 1 total & target displayed during Innings 2 chase, plus a pure-client **Scorecard** tab (full batting, dismissal status, extras, and bowling breakdown).
-- **M3 Realtime & Replay**: `/ws?matchId=<id>&since=<seq>`, two-phase buffered replay (zero gaps/duplicates), `<1s` 50-client fan-out.
-- **M4 Predictions & Leaderboard**: Over-locked `0-5`, `6-10`, `11+` picks (1 per fan per over per cycle), 10/3/0 scoring, live all-time leaderboard, scored-over result banner, duplicate-submit UI guard.
-- **M5 Fan Chat**: Realtime chat, 5 msgs / 10s rate limit (`429`), fast local + AI moderation (`422`).
-- **M6 AI Features**: Non-blocking ball commentary (`events` mode + grounded templates by default to preserve free Groq 100 RPD limits) + DB-grounded "Ask the Match" (with `<think>` stripping & prompt-injection defense + Gemini `gemini-3.5-flash-lite` backup).
-- **M7 Product Quality**: Mobile-first `kb-*` CSS design system, loading/empty/error states, ARIA labels, `44px` touch targets, `prefers-reduced-motion`, dismissible/auto-clearing error banner, `Escape`/Close on auth panel.
-- **G1**: Redis Pub/Sub multi-instance WS fan-out + `ENABLE_SIMULATOR` leader flag (not yet tested across 2 live instances).
-- **G2**: 3-highlight AI innings summary on innings completion (`openai/gpt-oss-120b`).
-- **Bonus**: Offline PWA scorecard (`sw.js` caches public `GET /api/matches` + `kb_offline_demo` + icons `192`/`512`), foreground Service Worker wicket notifications *(requires open tab; not background VAPID push)*, Voice "Ask the Match" (Web Speech API).
+## Environment variables (`.env.example`)
 
-## Verification Commands
+Only secrets and deployment flags live in `.env`. Match length (`10` overs), variable pacing (`2400` to `2950` ms), cycle retention (`10`), replay batch size (`300`), and AI model pools/quotas are hardcoded in `server/config.js` so stale host env vars cannot override them.
+
+- `PORT` sets the HTTP/WS port (default `3000`).
+- `JWT_SECRET` signs Bearer tokens (required when `NODE_ENV=production`).
+- `ENABLE_SIMULATOR` toggles the background ball emitter (`true` on one primary instance only when scaling with Redis).
+- `ALLOWED_ORIGINS` sets an optional comma-separated CORS allowlist.
+- `MONGODB_URI` and `MONGODB_DB_NAME` connect to MongoDB Atlas (leave `MONGODB_URI` blank locally for `node:sqlite`).
+- `REDIS_URL` enables optional Redis Pub/Sub across multiple WebSocket instances (G1).
+- `GROQ_API_KEY` configures Groq primary LLM access.
+- `GEMINI_API_KEY` configures Gemini failover (`gemini-3.5-flash-lite`).
+
+## Feature status
+
+- M1 Auth and roles is complete and verified locally (`signup`, `login`, server-enforced `fan`/`admin`, `401` expiry handling).
+- M2 Live feed is complete (`seq`, legal-ball-only overs, wide/no-ball rules, Innings 1 target display during chase, Scorecard tab, live Render ticking verified).
+- M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 498 ms max spread; mid-replay race and multi-batch pagination implemented).
+- M4 Predictions and leaderboard is complete and verified end-to-end against both isolated SQLite tests and MongoDB Atlas (`201`, `409` duplicate/locked, automatic `10`/`3`/`0` scoring, live leaderboard push).
+- M5 Fan chat is complete and tested locally (`400` validation before rate limiter, `422` moderation, `429` 5-per-10s limit, `404` for unknown match).
+- M6 AI features is complete with one quota caveat. Commentary defaults to `COMMENTARY_LLM_MODE=events` (calling Groq on fours, sixes, wickets, and no-balls up to 40/day, and deterministic ball-only templates on routine balls) so Groq's 100 requests-per-day free pools stay available for Ask and Moderation.
+- M7 Product quality is complete in code (`kb-` CSS, loading/empty/error states, ARIA labels, 44 px touch targets, `prefers-reduced-motion`, Escape-dismissible auth modal).
+- G1 Redis Pub/Sub is verified across 2 local server instances sharing `REDIS_URL` (`PORT=3090` with `ENABLE_SIMULATOR=true`, `PORT=3091` with `ENABLE_SIMULATOR=false`; a WebSocket client connected only to `:3091` received live ball `seq: 3025` from `:3090` through `krikbuzz:broadcast`).
+- G2 AI innings summary generates 3 concise bullets asynchronously on innings end using `openai/gpt-oss-120b` with a deterministic fallback.
+- Bonus features are implemented in code: offline PWA scorecard caching via `client/public/sw.js` (public `GET /api/matches` plus `kb_offline_demo` and icons), foreground Service Worker wicket notifications (requires an open tab, not background VAPID push), and Voice Ask via the Web Speech API. Real browser verification of offline reload, notifications, and voice input on the live URL is still recommended before final submission.
+
+## Verification commands
+
 ```bash
-npm run lint:css      # Enforces 100% kb- / --kb- / kb- keyframes
+npm run lint:css      # Checks kb- / --kb- / kb- keyframe prefixes
 npm run build         # Builds client/dist
-npm test              # Runs cricket, replay-race, and contract tests
-npm run test:load     # Runs 50-client <1s WS check against ws://localhost:3000
+npm test              # Runs unit, replay-race, and contract tests (13/13 passing)
+node tests/load.ws.js wss://krikbuzz-by-dev-atul.onrender.com
 ```
 
-## 3-Line Submission Summary (Draft)
+Verified live run on 22 Dec 2026 against `wss://krikbuzz-by-dev-atul.onrender.com`: 50 of 50 clients received the next live ball with a 498 ms max fan-out spread (under the 1000 ms limit).
+
+## 3-line submission summary
+
 Krikbuzz Live is a mobile-first real-time cricket match centre with live scoreboard, full scorecard, ball-by-ball commentary, over predictions, leaderboard, moderated fan chat, and grounded Ask the Match Q&A.
 Built with Node.js, Express, ws, React 19, MongoDB Atlas (node:sqlite local fallback), optional Redis Pub/Sub, Groq task pools with Gemini failover, and a PWA service worker.
 Next, I would add a Redis Sorted Set replay cache, Redis sliding-window rate limiting, background VAPID wicket push, and multi-instance load testing for 100k concurrent fans.
 
 ## Author
-Created by **Atul** for **India AI Open · Round 2** (Full Stack Developer · Build, Dec 2026). Licensed under the [MIT License](LICENSE).
 
-## AI Usage Log
-- Architecture planning (`AGENTS.md`, `kb-` CSS convention, monotonic `seq` cycling), backend/frontend scaffolding, and automated test suites were built collaboratively with AI coding assistance and verified locally via unit, replay-race, contract, CSS-lint, and 50-client WebSocket tests.
+Created by Atul for India AI Open Round 2 (Full Stack Developer, Build, Dec 2026). Licensed under the [MIT License](LICENSE).
+
+## AI usage log
+
+Architecture planning (`AGENTS.md`, `kb-` CSS convention, monotonic `seq` cycling, ICC-scaled variable pacing), backend and frontend scaffolding, refactoring, documentation updates, and test suites were built collaboratively with AI coding assistance, then audited and verified using automated CSS linting, unit/contract/replay-race tests, MongoDB Atlas checks, and live Render WebSocket load testing.

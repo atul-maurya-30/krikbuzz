@@ -9,7 +9,7 @@ function splitBullets(summary) {
     .filter(Boolean);
 }
 
-export function KbBallFeed({ balls, summaries }) {
+export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
   const recent = [...balls].reverse().slice(0, 40);
 
   return (
@@ -71,6 +71,30 @@ export function KbBallFeed({ balls, summaries }) {
           })
         )}
       </div>
+
+      {recentMatches.length > 0 && (
+        <div className="kb-card">
+          <div className="kb-card__header">
+            <span className="kb-card__eyebrow">Recent Matches</span>
+            <span className="kb-muted">Last {recentMatches.length} completed</span>
+          </div>
+          {recentMatches.map((rm) => (
+            <div key={rm.cycle} className="kb-feed__item">
+              <div className="kb-feed__text-col">
+                <strong style={{ display: 'block', fontSize: '0.84rem', marginBottom: 4 }}>
+                  IND vs AUS · {rm.createdAt ? new Date(rm.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Completed'}
+                </strong>
+                <ul className="kb-summary__list">
+                  {(rm.inningsSummaries || []).map((inn) => {
+                    const firstBullet = splitBullets(inn.summary)[0];
+                    return firstBullet ? <li key={inn.innings}>{firstBullet}</li> : null;
+                  })}
+                </ul>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

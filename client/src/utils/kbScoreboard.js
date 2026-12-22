@@ -183,14 +183,18 @@ export function computeMatchView(balls, match) {
   const spinBowlers = new Set(['Kuldeep Yadav', 'Adam Zampa']);
 
   let lastEventStatus = 'Waiting for first delivery...';
+  let lastEventType = null;
   if (lastBall) {
     if (lastBall.isWicket) {
+      lastEventType = 'wicket';
       lastEventStatus = lastBall.wicketType === 'lbw' || lastBall.wicketType === 'caught'
         ? 'Wicket! Umpire review & new batter coming in...'
         : 'Wicket! New batter walking to the crease...';
     } else if (lastBall.runs === 6) {
+      lastEventType = 'six';
       lastEventStatus = 'Six! Retrieving ball from the crowd...';
     } else if (lastBall.runs === 4) {
+      lastEventType = 'four';
       lastEventStatus = 'Boundary! Returning ball from the rope...';
     } else if (lastBall.isLegal !== false && lastBall.ballInOver === 6) {
       lastEventStatus = 'Over complete · Changing ends (Stop Clock)';
@@ -225,6 +229,7 @@ export function computeMatchView(balls, match) {
     currentBowler,
     inningsList,
     latestSeq: lastBall?.seq || 0,
-    lastEventStatus
+    lastEventStatus,
+    lastEventType
   };
 }

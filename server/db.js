@@ -180,7 +180,7 @@ async function seedDefaults() {
         {
           $setOnInsert: {
             id: 'demo',
-            title: 'IND vs AUS · T20 Live Demo',
+            title: 'IND vs AUS · T20 Live',
             team_a: 'India',
             team_b: 'Australia',
             overs_per_innings: config.demoOversPerInnings,
@@ -195,17 +195,18 @@ async function seedDefaults() {
     } else {
       sqlite.prepare(
         `INSERT OR IGNORE INTO matches (id, title, team_a, team_b, overs_per_innings, status, current_cycle, last_seq)
-         VALUES ('demo', 'IND vs AUS · T20 Live Demo', 'India', 'Australia', ?, 'live', 1, 0)`
+         VALUES ('demo', 'IND vs AUS · T20 Live', 'India', 'Australia', ?, 'live', 1, 0)`
       ).run(config.demoOversPerInnings);
     }
-  } else if (existingDemo.oversPerInnings !== config.demoOversPerInnings) {
+  } else if (existingDemo.oversPerInnings !== config.demoOversPerInnings || existingDemo.title !== 'IND vs AUS · T20 Live') {
     if (useMongo) {
       await db.collection('matches').updateOne(
         { id: 'demo' },
-        { $set: { overs_per_innings: config.demoOversPerInnings } }
+        { $set: { title: 'IND vs AUS · T20 Live', overs_per_innings: config.demoOversPerInnings } }
       );
     } else {
-      sqlite.prepare('UPDATE matches SET overs_per_innings = ? WHERE id = ?').run(config.demoOversPerInnings, 'demo');
+      sqlite.prepare('UPDATE matches SET title = ?, overs_per_innings = ? WHERE id = ?')
+        .run('IND vs AUS · T20 Live', config.demoOversPerInnings, 'demo');
     }
   }
 
@@ -614,4 +615,33 @@ export async function getInningsSummaries(matchId, cycle) {
     `SELECT cycle, innings, summary, created_at AS createdAt
      FROM innings_summaries WHERE match_id = ? AND cycle = ? ORDER BY innings ASC`
   ).all(matchId, cycle);
+}
+
+export async function getRecentMatchSummaries(matchId, currentCycle, limit = 5) {
+  const safeLimit = Math.max(1, Math.min(Number(limit) || 5, 10));
+  const rows = useMongo
+    ? (await db.collection('innings_summaries')
+      .find({ match_id: matchId, cycle: { $lt: Number(currentCycle) } })
+      .sort({ cycle: -1, innings: 1 })
+      .limit(safeLimit * 2)
+      .toArray()).map((s) => ({
+        cycle: s.cycle, innings: s.innings, summary: s.summary, createdAt: s.created_at
+      }))
+    : sqlite.prepare(
+      `SELECT cycle, innings, summary, created_at AS createdAt
+       FROM innings_summaries
+       WHERE match_id = ? AND cycle < ?
+       ORDER BY cycle DESC, innings ASC
+       LIMIT ?`
+    ).all(matchId, currentCycle, safeLimit * 2);
+
+  const grouped = new Map();
+  for (const r of rows) {
+    if (!grouped.has(r.cycle)) {
+      if (grouped.size >= safeLimit) continue;
+      grouped.set(r.cycle, { cycle: r.cycle, createdAt: r.createdAt, inningsSummaries: [] });
+    }
+    grouped.get(r.cycle).inningsSummaries.push({ innings: r.innings, summary: r.summary, createdAt: r.createdAt });
+  }
+  return Array.from(grouped.values());
 }

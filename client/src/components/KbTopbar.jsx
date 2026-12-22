@@ -7,7 +7,8 @@ const TABS = [
   { id: 'predictions', label: 'Predictions' },
   { id: 'chat', label: 'Fan Chat' },
   { id: 'ask', label: 'Ask AI' },
-  { id: 'leaderboard', label: 'Leaderboard' }
+  { id: 'leaderboard', label: 'Leaderboard' },
+  { id: 'news', label: 'News' }
 ];
 
 export function KbTopbar({
@@ -21,6 +22,7 @@ export function KbTopbar({
   onTabChange
 }) {
   const isLive = wsStatus === 'live';
+  const statusLabel = isLive ? 'LIVE' : wsStatus === 'offline' ? 'OFFLINE' : 'UPDATING';
 
   return (
     <header className="kb-header">
@@ -28,8 +30,8 @@ export function KbTopbar({
         <div className="kb-header__brand">
           <span className="kb-header__wordmark">krikbuzz</span>
           <span className="kb-live-pill" aria-live="polite">
-            <span className="kb-live-pill__dot" aria-hidden="true" />
-            {isLive ? 'LIVE' : wsStatus}
+            {isLive && <span className="kb-live-pill__dot" aria-hidden="true" />}
+            {statusLabel}
           </span>
         </div>
 

@@ -7,9 +7,10 @@ flowchart TB
     Client["Mobile-First React PWA\n(kb-* CSS + sw.js + localStorage)"]
     API["Express REST API (/api/*)"]
     WS["WebSocket Hub (/ws?matchId&since)\nTwo-Phase Replay + 30s Heartbeat"]
-    SIM["Ball Simulator (demo: 2.5s / 5 overs)\nAtomic last_seq + current_cycle"]
+    SIM["Ball Simulator (demo: 2.4-2.95s / 10 overs)\nAtomic last_seq + current_cycle"]
     DB[("MongoDB Atlas (prod)\nSQLite node:sqlite (localhost)")]
-    REDIS[("Redis Pub/Sub (G1)")]
+    REDIS[("Redis Pub/Sub (G1)\nkrikbuzz:broadcast")]
+    RSS["Official RSS Feeds\n(BBC Sport -> ESPNcricinfo, 15m cache)"]
     LLM["AI Layer (Groq task pools -> Gemini 3.5 Flash-Lite)\nTimeouts + <think> Strip + Grounded Fallbacks"]
 
     Client <-->|HTTPS Bearer JWT| API
@@ -18,6 +19,7 @@ flowchart TB
     SIM -->|Immediate <1s publish| WS
     WS <-->|Pub/Sub| REDIS
     API <--> DB
+    API -->|GET /api/news| RSS
     API -->|Moderation / Ask| LLM
     SIM -.->|Fire-and-forget Commentary| LLM
 ```
@@ -36,13 +38,13 @@ flowchart TB
 When a client connects to `/ws?matchId=demo&since=N`, `server/wsHub.js` registers it with `replayDone = false`, `lastSentSeq = N`, and `pending = []`. Any live ball arriving while `getBallsSince(matchId, N)` executes is buffered into `pending`. Once the DB replay finishes streaming `seq > N` in ascending order (paginating up to `5` batches when `since > 0` fills `MAX_REPLAY_BALLS=300`), `pending` is flushed while dropping any `seq <= lastSentSeq`, and `replayDone` flips to `true`. In addition, `demo` match loops bump `current_cycle` without resetting `last_seq`, so `seq` **never regresses**.
 
 ### 2. How We Stop the AI From Inventing Stats (and Stay Within Free-Tier Quotas)
-- **Ball Commentary (M6a)**: Runs asynchronously *after* the WS ball emit using only that single ball's fields (never match totals or unprovided history). Defaults to `COMMENTARY_LLM_MODE=events` (`COMMENTARY_DAILY_CAP=40`) on `openai/gpt-oss-20b` with grounded ball-only fallbacks so `2.5s` ticks don't exhaust Groq's `100 RPD` pools.
+- **Ball Commentary (M6a)**: Runs asynchronously *after* the WS ball emit using only that single ball's fields (never match totals or unprovided history). Defaults to `COMMENTARY_LLM_MODE=events` (`COMMENTARY_DAILY_CAP=40`) on `openai/gpt-oss-20b` with grounded ball-only fallbacks so `2.4–2.95s` ticks don't exhaust Groq's `100 RPD` pools.
 - **Ask the Match (M6b) & Moderation (M5)**: `server/ai.js` computes exact stats from stored DB balls (`computeScoreboard`), routes `ask` → `qwen/qwen3.8-27b`, `moderation` → `openai/gpt-oss-safeguard-20b`, `summary` → `openai/gpt-oss-120b` (failing over to Gemini `gemini-3.5-flash-lite`), enforces strict anti-hallucination and prompt-injection rules, strips closed and unclosed `<think>` blocks, honors HTTP `429` `retry-after` / exhausted-pool cooldown headers (`10m–60m`), and refuses questions outside the recorded data.
 
 ### 3. Bounded Storage & 41-Day Uptime (21 Dec → 31 Jan)
-- At `2.5s/ball`, `demo` generates ~34,560 balls/day (~1.4M docs over 41 days), which would exhaust MongoDB Atlas M0's 512 MB cap and OOM `since=0` replays. On each cycle reset, `pruneOldCycles` deletes cycles older than `BALL_RETENTION_CYCLES=3` while leaving `matches.last_seq` strictly monotonic, and `getBallsSince(matchId, 0)` caps initial replay to `MAX_REPLAY_BALLS=300`.
+- Running continuously at `~2.7s/ball`, `demo` generates ~32,000 balls/day (~1.3M docs over 41 days), which would exhaust MongoDB Atlas M0's 512 MB cap and OOM `since=0` replays. On each cycle reset, `pruneOldCycles` deletes both `balls` and `innings_summaries` older than `BALL_RETENTION_CYCLES=10` (~`1,250` active balls, `< 1 MB` on Atlas M0, while powering the **Recent Matches (Last 5)** view) and leaves `matches.last_seq` strictly monotonic. `getBallsSince(matchId, 0)` caps initial replay to `MAX_REPLAY_BALLS=300`.
 
 ### 4. What Breaks First at 100,000 Concurrent Fans (and How to Scale)
-1. **Single-Process WebSocket Event Loop**: Serializing and pushing 100k JSON frames from one Node.js loop saturates CPU/memory. **Fix**: Horizontally shard WS connections across stateless gateway nodes behind a load balancer, synced via **Redis Pub/Sub** (already wired in `wsHub.js`) or NATS/Kafka.
+1. **Single-Process WebSocket Event Loop**: Serializing and pushing 100k JSON frames from one Node.js loop saturates CPU/memory. **Fix**: Horizontally shard WS connections across stateless gateway nodes behind a load balancer, synced via **Redis Pub/Sub** (verified across 2 local instances in `wsHub.js`) or NATS/Kafka.
 2. **Reconnect Storm on MongoDB**: 100k simultaneous reconnects querying `balls` (`seq > ?`) will saturate DB connections. **Fix**: Cache recent balls in a **Redis Sorted Set** (`ZRANGEBYSCORE` by `seq`) so reconnect replays hit RAM.
 3. **In-Memory Chat Rate Limiter & Synchronous Over Scoring**: Swap `server/rateLimit.js` to a Redis sliding-window Lua script across instances, and offload over-end prediction scoring to a background queue (BullMQ) with batched SQL updates.
