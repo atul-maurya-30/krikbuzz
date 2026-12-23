@@ -583,13 +583,20 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Floating Ask the Match Button & Full-Screen Drawer */}
+      {/* Floating Ask the Match Button & Responsive Sidebar Drawer */}
+      <div
+        className={`kb-ai-backdrop ${isAiOpen ? 'kb-ai-backdrop--open' : ''}`}
+        aria-hidden="true"
+        onClick={() => setIsAiOpen(false)}
+      />
+      <div
+        className={`kb-ai-drawer ${isAiOpen ? 'kb-ai-drawer--open' : ''}`}
+        aria-hidden={!isAiOpen}
+        inert={!isAiOpen ? '' : undefined}
+      >
+        <KbAskMatch matchId={matchId} onClose={() => setIsAiOpen(false)} />
+      </div>
       <div className="kb-ai-fab-wrap">
-        {isAiOpen && (
-          <div className="kb-ai-drawer">
-            <KbAskMatch matchId={matchId} onClose={() => setIsAiOpen(false)} />
-          </div>
-        )}
         <button
           type="button"
           className="kb-ai-fab"
