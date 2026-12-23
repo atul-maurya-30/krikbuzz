@@ -381,8 +381,16 @@ export default function App() {
 
   function handleMobileNav(tab) {
     setMobileNav(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
+
+  const miniTeamShort = view.battingTeam === 'Australia' ? 'AUS' : 'IND';
+  const miniFirstInn = (view.inningsList || []).find((i) => i.innings === 1);
+  const miniRunsNeeded = view.innings === 2 && miniFirstInn ? Math.max(0, miniFirstInn.runs + 1 - view.runs) : 0;
+  const miniBallsLeft = Math.max(0, view.maxOvers * 6 - view.legalBalls);
+  const miniRateText = view.innings === 2 && miniFirstInn
+    ? (miniRunsNeeded > 0 ? `Need ${miniRunsNeeded} off ${miniBallsLeft}` : 'Target reached')
+    : `CRR ${view.runRate}`;
 
   return (
     <div>
@@ -397,6 +405,21 @@ export default function App() {
         onMainTabChange={handleMainTab}
         onOpenAsk={() => setIsAiOpen(true)}
       />
+
+      {mobileNav !== 'live' && (
+        <div className="kb-miniscore kb-mobile-only" aria-label="Live score summary">
+          <div className="kb-miniscore__left">
+            {wsStatus === 'live' && <span className="kb-live-pill__dot" aria-hidden="true" />}
+            <strong className="kb-tabular">{miniTeamShort} {view.runs}/{view.wickets} ({view.overs})</strong>
+          </div>
+          <div className="kb-miniscore__right">
+            <span className="kb-muted kb-tabular">{miniRateText}</span>
+            <button type="button" className="kb-miniscore__btn" onClick={() => handleMobileNav('live')}>
+              Live →
+            </button>
+          </div>
+        </div>
+      )}
 
       {liveMatches.length > 0 && (
         <div className="kb-scorestrip" aria-label="Live cricket matches around the world">
@@ -436,16 +459,18 @@ export default function App() {
         <div className="kb-layout">
           {/* LEFT MAIN COLUMN (8/12 desktop, full width mobile) */}
           <div className="kb-main-col">
-            <KbScoreboard
-              match={match}
-              view={view}
-              loading={loading}
-              wsStatus={wsStatus}
-              user={user}
-              simulatorRunning={simulatorRunning}
-              simBusy={simBusy}
-              onSimulate={handleSimulate}
-            />
+            <div className={mobileNav === 'live' ? '' : 'kb-desktop-only'}>
+              <KbScoreboard
+                match={match}
+                view={view}
+                loading={loading}
+                wsStatus={wsStatus}
+                user={user}
+                simulatorRunning={simulatorRunning}
+                simBusy={simBusy}
+                onSimulate={handleSimulate}
+              />
+            </div>
 
             {/* Desktop main tab views (tab switcher lives in top emerald header) */}
             <div className="kb-desktop-only kb-section">
@@ -514,13 +539,13 @@ export default function App() {
                   {predictSubTab === 'leaderboard' ? leaderboardCard : predictionCard}
                 </>
               )}
-              {mobileNav === 'chat' && chatCard}
+              {mobileNav === 'chat' && <div className="kb-mobile-chat-view">{chatCard}</div>}
               {mobileNav === 'news' && <KbNewsFeed articles={news} loading={newsLoading} error={newsError} limit={12} onSelect={setPreviewItem} />}
             </div>
 
             {/* Data-grounded Match Pulse (2-col fill below active feed) */}
             {showPulse && (
-              <div className="kb-pulse-grid" aria-label="Match Pulse">
+              <div className={mobileNav === 'live' ? 'kb-pulse-grid' : 'kb-pulse-grid kb-desktop-only'} aria-label="Match Pulse">
                 {topPerformer.batter && (
                   <div className="kb-card kb-card__pad">
                     <span className="kb-card__eyebrow">Top Batter</span>
@@ -573,7 +598,7 @@ export default function App() {
         </div>
       </main>
 
-      <footer className="kb-footer">
+      <footer className={mobileNav === 'live' ? 'kb-footer' : 'kb-footer kb-desktop-only'}>
         Krikbuzz Live · Built by Atul · © 2026
       </footer>
 
