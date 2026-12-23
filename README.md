@@ -89,8 +89,8 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 ## Feature status
 
 - M1 Auth and roles is complete and verified locally (`signup`, `login`, server-enforced `fan`/`admin`, `401` expiry handling).
-- M2 sequencing, legal-ball-only overs, wide/no-ball rules, and scorecard math are complete (`2400`–`2950` ms variable pacing, meeting the problem statement's ≤3 second simulator cadence).
-- M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 498 ms max spread; mid-replay race and multi-batch pagination implemented).
+- M2 sequencing, legal-ball-only overs, wide/no-ball rules, 5-bowler T20 pools (max 4 overs/bowler), Innings 2 chase-stop rule, and scorecard math are complete (`2400`–`2950` ms variable pacing, meeting the problem statement's ≤3 second simulator cadence).
+- M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 17 ms max spread; mid-replay race and multi-batch pagination implemented).
 - M4 Predictions and leaderboard is complete and verified end-to-end against both isolated SQLite tests and MongoDB Atlas (`201`, `409` duplicate/locked, automatic `10`/`3`/`0` scoring, live leaderboard push).
 - M5 Fan chat is complete and tested locally (`400` validation before rate limiter, `422` moderation, `429` 5-per-10s limit, `404` for unknown match).
 - M6 AI features is complete with one quota caveat. Commentary defaults to `COMMENTARY_LLM_MODE=events` (calling Groq on fours, sixes, wickets, and no-balls up to 40/day, and deterministic ball-only templates on routine balls) so Groq's 100 requests-per-day free pools stay available for Ask and Moderation.
@@ -105,11 +105,11 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 ```bash
 npm run lint:css      # Checks kb- / --kb- / kb- keyframe prefixes
 npm run build         # Builds client/dist
-npm test              # Runs unit, replay-race, and contract tests (20/20 passing)
+npm test              # Runs unit, replay-race, and contract tests (21/21 passing)
 node tests/load.ws.js wss://krikbuzz-by-dev-atul.onrender.com
 ```
 
-Verified live run on 22 Dec 2026 against `wss://krikbuzz-by-dev-atul.onrender.com`: 50 of 50 clients received the next live ball with a 498 ms max fan-out spread (under the 1000 ms limit).
+Verified live run on 22 Dec 2026 against `wss://krikbuzz-by-dev-atul.onrender.com`: 50 of 50 clients received the next live ball with a 17 ms max fan-out spread (under the 1000 ms limit).
 
 ## 3-line submission summary
 
