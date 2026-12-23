@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, LogIn, Shield, User } from 'lucide-react';
+import { Bell, LogIn, Shield, Sparkles, User } from 'lucide-react';
 
 const HEADER_TABS = [
   { id: 'commentary', label: 'Commentary' },
@@ -15,7 +15,8 @@ export function KbTopbar({
   onLogout,
   onOpenAuth,
   mainTab,
-  onMainTabChange
+  onMainTabChange,
+  onOpenAsk
 }) {
   const isLive = wsStatus === 'live';
   const statusLabel = isLive ? 'LIVE' : wsStatus === 'offline' ? 'OFFLINE' : 'UPDATING';
@@ -47,6 +48,17 @@ export function KbTopbar({
         </div>
 
         <div className="kb-header__controls">
+          {onOpenAsk && (
+            <button
+              type="button"
+              className="kb-header__btn kb-header__btn--ask"
+              onClick={onOpenAsk}
+              aria-label="Open Ask the Match"
+              title="Ask the Match"
+            >
+              <Sparkles size={14} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className={`kb-header__btn ${wicketAlerts ? 'kb-header__btn--alert-on' : ''}`}

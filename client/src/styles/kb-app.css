@@ -1794,12 +1794,21 @@ select:focus-visible {
 }
 
 @media (max-width: 1023px) {
-  .kb-desktop-only {
+  .kb-desktop-only,
+  .kb-ai-fab-wrap {
     display: none;
+  }
+  .kb-mobile-only .kb-panel {
+    height: auto;
+    min-height: 220px;
+    max-height: 360px;
   }
 }
 
 @media (min-width: 1024px) {
+  .kb-header__btn--ask {
+    display: none;
+  }
   .kb-header__nav {
     display: flex;
   }

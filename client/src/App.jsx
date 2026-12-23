@@ -395,6 +395,7 @@ export default function App() {
         onOpenAuth={() => setShowAuth(true)}
         mainTab={mainTab}
         onMainTabChange={handleMainTab}
+        onOpenAsk={() => setIsAiOpen(true)}
       />
 
       {liveMatches.length > 0 && (
