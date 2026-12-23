@@ -1070,6 +1070,18 @@ select:focus-visible {
   gap: 12px;
 }
 
+.kb-pred-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--kb-radius-sm);
+  background: var(--kb-emerald-soft);
+  color: var(--kb-emerald);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .kb-pred-lock {
   display: inline-flex;
   align-items: center;
@@ -1753,7 +1765,7 @@ select:focus-visible {
     bottom: 20px;
   }
   .kb-main {
-    padding: 16px 16px 32px;
+    padding: 16px 16px 88px;
   }
   .kb-footer {
     padding-bottom: 28px;

@@ -10,7 +10,7 @@ const QUICK_QUESTIONS = [
   'What is the score right now?'
 ];
 
-export function KbAskMatch({ matchId, onClose }) {
+export function KbAskMatch({ matchId, onClose, isOpen = true }) {
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState([]);
   const [error, setError] = useState('');
@@ -24,6 +24,18 @@ export function KbAskMatch({ matchId, onClose }) {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [history.length, busy]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      if (recRef.current) {
+        try { recRef.current.abort(); } catch {}
+        recRef.current = null;
+      }
+      transcriptRef.current = '';
+      setListening(false);
+    }
+    setError('');
+  }, [isOpen]);
 
   async function ask(e, presetText) {
     if (e) e.preventDefault();

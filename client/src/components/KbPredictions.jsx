@@ -23,6 +23,7 @@ export function KbPredictions({
   const [busy, setBusy] = useState(false);
 
   const target = view.nextPredictable;
+  const isCurrentLocked = !target || target.innings !== view.innings || target.over !== view.currentOver;
   const activePick = myPreds.find(
     (p) => Number(p.innings) === view.innings && Number(p.over) === view.currentOver
   );
@@ -65,9 +66,13 @@ export function KbPredictions({
         <div className="kb-pred-compact__row">
           <div className="kb-pred-compact__meta">
             <span className="kb-pred-compact__over">OVER {view.currentOver}</span>
-            <span className="kb-pred-lock">
-              <Lock size={10} aria-hidden="true" /> Locked
-            </span>
+            {isCurrentLocked ? (
+              <span className="kb-pred-lock">
+                <Lock size={10} aria-hidden="true" /> Locked
+              </span>
+            ) : (
+              <span className="kb-pred-open">Open</span>
+            )}
             <span className="kb-muted">
               Runs: <strong className="kb-tabular" style={{ color: 'var(--kb-text)' }}>{view.currentOverRuns}</strong>
               {activePick ? ` · Pick: ${activePick.bucket}` : ''}

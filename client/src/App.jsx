@@ -374,6 +374,16 @@ export default function App() {
 
   const leaderboardCard = <KbLeaderboard leaderboard={leaderboard} currentUserId={user?.id} />;
 
+  function handleMainTab(tab) {
+    setMainTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleMobileNav(tab) {
+    setMobileNav(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   return (
     <div>
       <KbTopbar
@@ -384,7 +394,7 @@ export default function App() {
         onLogout={handleLogout}
         onOpenAuth={() => setShowAuth(true)}
         mainTab={mainTab}
-        onMainTabChange={setMainTab}
+        onMainTabChange={handleMainTab}
       />
 
       {liveMatches.length > 0 && (
@@ -451,7 +461,7 @@ export default function App() {
                         role="tab"
                         aria-selected={mainTab === 'commentary'}
                         className={`kb-subnav__tab ${mainTab === 'commentary' ? 'kb-subnav__tab--active' : ''}`}
-                        onClick={() => setMainTab('commentary')}
+                        onClick={() => handleMainTab('commentary')}
                       >
                         Commentary
                       </button>
@@ -460,7 +470,7 @@ export default function App() {
                         role="tab"
                         aria-selected={mainTab === 'scorecard'}
                         className={`kb-subnav__tab ${mainTab === 'scorecard' ? 'kb-subnav__tab--active' : ''}`}
-                        onClick={() => setMainTab('scorecard')}
+                        onClick={() => handleMainTab('scorecard')}
                       >
                         Scorecard
                       </button>
@@ -575,7 +585,7 @@ export default function App() {
             key={id}
             type="button"
             className={`kb-mobile-nav__btn ${mobileNav === id ? 'kb-mobile-nav__btn--active' : ''}`}
-            onClick={() => setMobileNav(id)}
+            onClick={() => handleMobileNav(id)}
           >
             <Icon size={18} aria-hidden="true" />
             <span>{label}</span>
@@ -594,7 +604,7 @@ export default function App() {
         aria-hidden={!isAiOpen}
         inert={!isAiOpen ? '' : undefined}
       >
-        <KbAskMatch matchId={matchId} onClose={() => setIsAiOpen(false)} />
+        <KbAskMatch matchId={matchId} isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
       </div>
       <div className="kb-ai-fab-wrap">
         <button
