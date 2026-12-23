@@ -12,7 +12,7 @@ function splitBullets(summary) {
 const KbBallRow = React.memo(function KbBallRow({ ball }) {
   const overLabel =
     ball.isLegal === false
-      ? `${ball.over - 1} (${ball.extraType === 'wide' ? 'Wd' : 'Nb'})`
+      ? `${ball.over - 1}.${Math.max(0, (ball.ballInOver || 1) - 1)} (${ball.extraType === 'wide' ? 'Wd' : 'Nb'})`
       : `${ball.over - 1}.${ball.ballInOver}`;
 
   return (
@@ -70,7 +70,20 @@ export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
         {recent.length === 0 ? (
           <div className="kb-empty">Waiting for first delivery...</div>
         ) : (
-          recent.map((b) => <KbBallRow key={b.seq} ball={b} />)
+          recent.map((b, idx) => {
+            const prev = idx > 0 ? recent[idx - 1] : null;
+            const showDivider = prev && Number(prev.innings || 1) !== Number(b.innings || 1);
+            return (
+              <React.Fragment key={b.seq}>
+                {showDivider && (
+                  <div className="kb-feed__divider" role="separator">
+                    End of Innings {b.innings || 1} · Start of Innings {prev.innings || 2}
+                  </div>
+                )}
+                <KbBallRow ball={b} />
+              </React.Fragment>
+            );
+          })
         )}
       </div>
 

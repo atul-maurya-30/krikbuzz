@@ -36,3 +36,14 @@ test('lbw dismissal commentary avoids mismatched lofted shot zones', async () =>
   assert.match(text, /^[A-Z]/);
   assert.ok(!text.includes('pull shot') && !text.includes('mid-off'));
 });
+
+test('commentary capitalizes every sentence, uses a/an correctly, and avoids duplicate crisp', async () => {
+  for (let seq = 1; seq <= 24; seq += 1) {
+    const ball = { seq, bowler: 'Pat Cummins', batsman: 'Virat Kohli', runs: seq % 2 === 0 ? 4 : 0, extras: 0, extraType: null, isWicket: false };
+    const text = await generateBallCommentary(ball);
+    assert.ok(!/\bcrisp crisp\b/i.test(text), `duplicate crisp in: ${text}`);
+    assert.ok(!/\ba [aeiou]/i.test(text), `wrong article in: ${text}`);
+    assert.ok(!/toward back to/i.test(text), `awkward zone in: ${text}`);
+    assert.ok(!/[.!?]\s+[a-z]/.test(text), `lowercase after sentence end in: ${text}`);
+  }
+});

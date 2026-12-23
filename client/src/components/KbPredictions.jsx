@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Lock, Zap } from 'lucide-react';
 import { kbFetch } from '../api/kbClient.js';
 
@@ -23,13 +23,19 @@ export function KbPredictions({
   const [busy, setBusy] = useState(false);
 
   const target = view.nextPredictable;
-  const isCurrentLocked = !target || target.innings !== view.innings || target.over !== view.currentOver;
+  const isInningsBreak = Boolean(view.inningsEnded && view.innings === 1);
+  const isCurrentLocked = !isInningsBreak && (!target || target.innings !== view.innings || target.over !== view.currentOver);
   const activePick = myPreds.find(
     (p) => Number(p.innings) === view.innings && Number(p.over) === view.currentOver
   );
   const nextPick = target
     ? myPreds.find((p) => Number(p.innings) === target.innings && Number(p.over) === target.over)
     : null;
+
+  useEffect(() => {
+    setMessage('');
+    setIsError(false);
+  }, [target?.innings, target?.over]);
 
   async function predict(bucket) {
     setMessage('');
@@ -65,8 +71,12 @@ export function KbPredictions({
       <div className="kb-card kb-pred-compact">
         <div className="kb-pred-compact__row">
           <div className="kb-pred-compact__meta">
-            <span className="kb-pred-compact__over">OVER {view.currentOver}</span>
-            {isCurrentLocked ? (
+            <span className="kb-pred-compact__over">
+              {isInningsBreak ? 'INNINGS BREAK' : `OVER ${Math.min(view.currentOver, view.maxOvers)}`}
+            </span>
+            {isInningsBreak ? (
+              <span className="kb-pred-open">Open</span>
+            ) : isCurrentLocked ? (
               <span className="kb-pred-lock">
                 <Lock size={10} aria-hidden="true" /> Locked
               </span>

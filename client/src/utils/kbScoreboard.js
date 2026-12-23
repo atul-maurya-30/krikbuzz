@@ -220,6 +220,7 @@ export function computeMatchView(balls, match) {
     projectedScore,
     maxOvers,
     currentOver: currentOverNumber,
+    inningsEnded,
     currentOverBalls,
     currentOverRuns,
     ballsLeftInOver,

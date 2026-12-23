@@ -260,6 +260,31 @@ select:focus-visible {
   min-width: 0;
 }
 
+.kb-toast {
+  position: fixed;
+  top: 62px;
+  right: 12px;
+  left: 12px;
+  z-index: 50;
+  max-width: 400px;
+  margin-left: auto;
+  box-shadow: var(--kb-shadow-xl);
+  border-radius: var(--kb-radius-sm);
+}
+
+.kb-feed__divider {
+  padding: 7px 14px;
+  background: var(--kb-emerald-soft);
+  border-top: 1px solid var(--kb-emerald-border);
+  border-bottom: 1px solid var(--kb-emerald-border);
+  color: var(--kb-emerald);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
 .kb-rail {
   display: grid;
   gap: 12px;
@@ -760,20 +785,32 @@ select:focus-visible {
   gap: 10px;
 }
 
+.kb-ai-fab-wrap--hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .kb-ai-fab {
   border: none;
-  border-radius: var(--kb-radius-pill);
+  border-radius: 50%;
   background: var(--kb-emerald);
   color: var(--kb-white);
-  padding: 10px 16px;
-  min-height: 44px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 8px 20px rgba(0, 146, 112, 0.35);
+}
+
+.kb-ai-fab__label {
+  display: none;
 }
 
 .kb-ai-fab:hover {
@@ -1756,6 +1793,12 @@ select:focus-visible {
   }
 }
 
+@media (max-width: 1023px) {
+  .kb-desktop-only {
+    display: none;
+  }
+}
+
 @media (min-width: 1024px) {
   .kb-header__nav {
     display: flex;
@@ -1763,6 +1806,16 @@ select:focus-visible {
   .kb-ai-fab-wrap {
     right: 20px;
     bottom: 20px;
+  }
+  .kb-ai-fab {
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: var(--kb-radius-pill);
+  }
+  .kb-ai-fab__label {
+    display: inline;
   }
   .kb-main {
     padding: 16px 16px 88px;
@@ -1775,7 +1828,8 @@ select:focus-visible {
   }
   .kb-rail {
     position: sticky;
-    top: 64px;
+    top: 68px;
+    padding-bottom: 68px;
   }
   .kb-desktop-only {
     display: grid;

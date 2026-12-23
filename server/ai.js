@@ -173,7 +173,11 @@ function pick(list, seed, offset = 0) {
 
 function capitalize(text) {
   if (!text) return '';
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return text.replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase());
+}
+
+function withArticle(phrase) {
+  return `${/^[aeiou]/i.test(String(phrase || '').trim()) ? 'an' : 'a'} ${phrase}`;
 }
 
 function pickShotZone(pairs, seed) {
@@ -242,7 +246,7 @@ export function describeDelivery(ball) {
   if (ball.runs === 0) {
     const dotPairs = [
       { shot: 'solid forward defence', zones: ['mid-off', 'cover'] },
-      { shot: 'watchful block', zones: ['back to the bowler', 'mid-on'] },
+      { shot: 'watchful block', zones: ['the bowler', 'mid-on'] },
       { shot: 'compact push', zones: ['cover', 'point'] }
     ];
     return { length, line, ...pickShotZone(dotPairs, seed) };
@@ -302,8 +306,8 @@ export async function generateBallCommentary(ball) {
       ], seed));
     }
     return capitalize(pick([
-      `Drama out in the middle! ${ball.bowler} bowls it ${ctx.length} ${ctx.line}, and ${ball.batsman} is caught trying a ${ctx.shot} toward ${ctx.zone}.`,
-      `Huge breakthrough! ${ctx.length} delivery ${ctx.line} from ${ball.bowler} — ${ball.batsman} holes out to ${ctx.zone} off a ${ctx.shot}!`
+      `Drama out in the middle! ${ball.bowler} bowls it ${ctx.length} ${ctx.line}, and ${ball.batsman} is caught trying ${withArticle(ctx.shot)} toward ${ctx.zone}.`,
+      `Huge breakthrough! ${ctx.length} delivery ${ctx.line} from ${ball.bowler} — ${ball.batsman} holes out to ${ctx.zone} off ${withArticle(ctx.shot)}!`
     ], seed));
   }
   if (ball.extraType === 'wide') {
@@ -315,7 +319,7 @@ export async function generateBallCommentary(ball) {
   if (ball.extraType === 'noball') {
     return capitalize(pick([
       `Overstepped! ${ball.bowler} sends down a no-ball ${ctx.length} ${ctx.line}, and ${ball.batsman} puts it through ${ctx.zone} for ${ball.runs} plus the extra.`,
-      `Sirens go off — no-ball from ${ball.bowler}! ${ball.batsman} meets it with a ${ctx.shot} into ${ctx.zone} for ${ball.runs} run${ball.runs === 1 ? '' : 's'} off the bat.`
+      `Sirens go off — no-ball from ${ball.bowler}! ${ball.batsman} meets it with ${withArticle(ctx.shot)} into ${ctx.zone} for ${ball.runs} run${ball.runs === 1 ? '' : 's'} off the bat.`
     ], seed));
   }
   if (ball.runs === 6) {
@@ -327,22 +331,22 @@ export async function generateBallCommentary(ball) {
   }
   if (ball.runs === 4) {
     return capitalize(pick([
-      `Cracked away in style! ${ball.bowler} offers a ${ctx.length} ball ${ctx.line} and ${ball.batsman} drills a ${ctx.shot} racing past ${ctx.zone} for FOUR.`,
-      `Pure timing from ${ball.batsman}! Meets the ${ctx.length} delivery ${ctx.line} and threads a crisp ${ctx.shot} all the way through ${ctx.zone} for a boundary.`,
+      `Cracked away in style! ${ball.bowler} offers a ${ctx.length} ball ${ctx.line} and ${ball.batsman} drills ${withArticle(ctx.shot)} racing past ${ctx.zone} for FOUR.`,
+      `Pure timing from ${ball.batsman}! Meets the ${ctx.length} delivery ${ctx.line} and threads ${withArticle(ctx.shot)} all the way through ${ctx.zone} for a boundary.`,
       `Too easy for ${ball.batsman} right now! Punishes ${ball.bowler}'s ${ctx.length} ball with a fierce ${ctx.shot} beating the dive at ${ctx.zone} — FOUR!`
     ], seed));
   }
   if (ball.runs === 0) {
     return capitalize(pick([
-      `Tight stuff from ${ball.bowler}, hitting a ${ctx.length} spot ${ctx.line}. ${ball.batsman} leans in with a ${ctx.shot} toward ${ctx.zone} — no run.`,
+      `Tight stuff from ${ball.bowler}, hitting a ${ctx.length} spot ${ctx.line}. ${ball.batsman} leans in with ${withArticle(ctx.shot)} toward ${ctx.zone} — no run.`,
       `${ball.bowler} keeps the pressure on with a ${ctx.length} delivery ${ctx.line}. Met solidly by ${ball.batsman}, straight to the fielder at ${ctx.zone}.`,
-      `Disciplined bowling! ${ctx.length} ${ctx.line} from ${ball.bowler}, and ${ball.batsman} can only offer a ${ctx.shot} toward ${ctx.zone} for a dot.`
+      `Disciplined bowling! ${ctx.length} ${ctx.line} from ${ball.bowler}, and ${ball.batsman} can only offer ${withArticle(ctx.shot)} toward ${ctx.zone} for a dot.`
     ], seed));
   }
   return capitalize(pick([
-    `${ctx.length} ${ctx.line} from ${ball.bowler}. ${ball.batsman} uses a ${ctx.shot} into the gap at ${ctx.zone} to pick up ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`,
+    `${ctx.length} ${ctx.line} from ${ball.bowler}. ${ball.batsman} uses ${withArticle(ctx.shot)} into the gap at ${ctx.zone} to pick up ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`,
     `Smart batting from ${ball.batsman}! Waits on the ${ctx.length} delivery ${ctx.line} and steers it smoothly toward ${ctx.zone} for ${ball.runs}.`,
-    `${ball.bowler} bowls ${ctx.length} ${ctx.line}, and ${ball.batsman} rotates strike comfortably with a ${ctx.shot} out to ${ctx.zone} for ${ball.runs}.`
+    `${ball.bowler} bowls ${ctx.length} ${ctx.line}, and ${ball.batsman} rotates strike comfortably with ${withArticle(ctx.shot)} out to ${ctx.zone} for ${ball.runs}.`
   ], seed));
 }
 

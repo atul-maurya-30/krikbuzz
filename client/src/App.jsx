@@ -416,8 +416,8 @@ export default function App() {
         </div>
       )}
 
-      <main className="kb-main">
-        {banner && (
+      {banner && (
+        <div className="kb-toast">
           <div className={bannerClass} role={banner.tone === 'red' ? 'alert' : 'status'} aria-live="polite">
             <div className="kb-banner__body">
               <Activity size={16} aria-hidden="true" />
@@ -427,7 +427,10 @@ export default function App() {
               <X size={15} aria-hidden="true" />
             </button>
           </div>
-        )}
+        </div>
+      )}
+
+      <main className="kb-main">
 
         <div className="kb-layout">
           {/* LEFT MAIN COLUMN (8/12 desktop, full width mobile) */}
@@ -606,7 +609,7 @@ export default function App() {
       >
         <KbAskMatch matchId={matchId} isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
       </div>
-      <div className="kb-ai-fab-wrap">
+      <div className={`kb-ai-fab-wrap ${isAiOpen ? 'kb-ai-fab-wrap--hidden' : ''}`}>
         <button
           type="button"
           className="kb-ai-fab"
@@ -615,7 +618,7 @@ export default function App() {
           aria-label="Open Ask the Match"
         >
           <Sparkles size={16} aria-hidden="true" />
-          <span>Ask the Match</span>
+          <span className="kb-ai-fab__label">Ask the Match</span>
         </button>
       </div>
 
@@ -651,7 +654,7 @@ export default function App() {
               <strong style={{ fontSize: '0.95rem', lineHeight: 1.35 }}>{previewItem.title}</strong>
               {previewItem.externalMatch ? (
                 <KbExternalMatchDetails match={previewItem} detail={previewDetail} loading={previewLoading} />
-              ) : previewItem.summary && (
+              ) : previewItem.summary && previewItem.summary.trim().toLowerCase() !== String(previewItem.title || '').trim().toLowerCase() && (
                 <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--kb-text-muted)', lineHeight: 1.45 }}>
                   {previewItem.summary}
                 </p>
