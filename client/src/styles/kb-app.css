@@ -134,13 +134,9 @@ select:focus-visible {
 .kb-header__controls {
   display: flex;
   align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.kb-header__controls::-webkit-scrollbar {
-  display: none;
+  gap: 8px;
+  overflow: visible;
+  flex-shrink: 0;
 }
 
 .kb-header__btn {
@@ -1998,16 +1994,22 @@ select:focus-visible {
 
 .kb-account__menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  z-index: 50;
-  width: 224px;
+  z-index: 60;
+  width: 236px;
   background: var(--kb-surface);
   color: var(--kb-text);
   border: 1px solid var(--kb-border);
-  border-radius: 10px;
-  box-shadow: var(--kb-shadow-xl);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
   overflow: hidden;
+  animation: kb-dropdown-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kb-dropdown-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .kb-account__info {
@@ -2107,4 +2109,64 @@ select:focus-visible {
 .kb-password-toggle:hover {
   color: var(--kb-text);
   background: var(--kb-surface-table);
+}
+
+/* Shimmer Skeleton Loaders (cold load only; never hides live scores) */
+@keyframes kb-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.kb-skel {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e9eeec 25%, #f4f7f5 50%, #e9eeec 75%);
+  background-size: 200% 100%;
+  animation: kb-shimmer 1.35s ease-in-out infinite;
+}
+
+.kb-skel--lg {
+  height: 28px;
+}
+
+.kb-skel--md {
+  height: 14px;
+}
+
+.kb-skel--sm {
+  height: 10px;
+}
+
+.kb-skel--circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.kb-skel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kb-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kb-skel-row--between {
+  justify-content: space-between;
+}
+
+.kb-skel-list {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-skel,
+  .kb-account__menu {
+    animation: none;
+  }
 }

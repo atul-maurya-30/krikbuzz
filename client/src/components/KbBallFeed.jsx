@@ -25,9 +25,9 @@ const KbBallRow = React.memo(function KbBallRow({ ball }) {
         {ball.commentary ? (
           <p className="kb-feed__text">{ball.commentary}</p>
         ) : (
-          <div className="kb-feed__pending">
-            <Sparkles size={13} aria-hidden="true" />
-            <span>Writing commentary...</span>
+          <div className="kb-skel-group" role="status" aria-label="Writing commentary" style={{ gap: 5, paddingTop: 2 }}>
+            <span className="kb-skel kb-skel--sm" style={{ width: '90%' }} />
+            <span className="kb-skel kb-skel--sm" style={{ width: '58%' }} />
           </div>
         )}
       </div>
@@ -68,7 +68,20 @@ export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
         </div>
 
         {recent.length === 0 ? (
-          <div className="kb-empty">Waiting for first delivery...</div>
+          <div className="kb-skel-list" role="status" aria-label="Loading ball-by-ball commentary">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="kb-feed__item">
+                <div className="kb-feed__over-col">
+                  <span className="kb-skel kb-skel--sm" style={{ width: 32, marginLeft: 'auto' }} />
+                </div>
+                <span className="kb-skel kb-skel--circle" />
+                <div className="kb-feed__text-col kb-skel-group">
+                  <span className="kb-skel kb-skel--sm" style={{ width: '92%' }} />
+                  <span className="kb-skel kb-skel--sm" style={{ width: '64%' }} />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           recent.map((b, idx) => {
             const prev = idx > 0 ? recent[idx - 1] : null;

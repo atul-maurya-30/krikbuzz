@@ -25,8 +25,16 @@ export function KbNewsFeed({ articles = [], loading = false, error = '', limit =
         <span className="kb-muted">Official RSS headlines</span>
       </div>
 
-      {loading ? (
-        <div className="kb-empty">Loading latest headlines...</div>
+      {loading && shown.length === 0 ? (
+        <div className="kb-news-grid" role="status" aria-label="Loading latest cricket news">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="kb-news-grid__item kb-skel-group">
+              <span className="kb-skel kb-skel--md" style={{ width: '88%' }} />
+              <span className="kb-skel kb-skel--sm" style={{ width: '96%' }} />
+              <span className="kb-skel kb-skel--sm" style={{ width: '52%' }} />
+            </div>
+          ))}
+        </div>
       ) : error ? (
         <div className="kb-empty">{error}</div>
       ) : shown.length === 0 ? (

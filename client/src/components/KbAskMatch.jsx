@@ -174,7 +174,14 @@ export function KbAskMatch({ matchId, onClose, isOpen = true }) {
             </div>
           ))
         )}
-        {busy && <div className="kb-feed__pending">Checking match data...</div>}
+        {busy && (
+          <div className="kb-ask__row" role="status" aria-label="Checking match data">
+            <div className="kb-ask__bubble kb-ask__bubble--grounded kb-skel-group" style={{ width: '78%', gap: 6 }}>
+              <span className="kb-skel kb-skel--sm" style={{ width: '92%' }} />
+              <span className="kb-skel kb-skel--sm" style={{ width: '68%' }} />
+            </div>
+          </div>
+        )}
       </div>
 
       {listening && (

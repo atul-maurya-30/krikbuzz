@@ -73,8 +73,26 @@ export function KbScoreboard({
         </span>
       </div>
 
-      {loading ? (
-        <div className="kb-empty">Loading live match...</div>
+      {loading && view.latestSeq === 0 ? (
+        <div className="kb-score__hero kb-skel-group" role="status" aria-label="Loading live scoreboard">
+          <div className="kb-skel-row kb-skel-row--between">
+            <span className="kb-skel kb-skel--lg" style={{ width: 155 }} />
+            <span className="kb-skel kb-skel--sm" style={{ width: 96 }} />
+          </div>
+          <span className="kb-skel kb-skel--sm" style={{ width: '58%' }} />
+          <div className="kb-skel-row" style={{ marginTop: 6 }}>
+            <span className="kb-skel kb-skel--md" style={{ width: '44%' }} />
+            <span className="kb-skel kb-skel--md" style={{ width: '44%' }} />
+          </div>
+          <div className="kb-skel-row">
+            <span className="kb-skel kb-skel--md" style={{ width: '62%' }} />
+          </div>
+          <div className="kb-skel-row" style={{ marginTop: 6, gap: 6 }}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <span key={i} className="kb-skel kb-skel--circle" />
+            ))}
+          </div>
+        </div>
       ) : (
         <>
           <div className="kb-score__hero">

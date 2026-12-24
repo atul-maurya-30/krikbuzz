@@ -66,6 +66,25 @@ export function KbPredictions({
     }
   }
 
+  if (!view.latestSeq) {
+    return (
+      <section className="kb-section" aria-label="Over Predictions">
+        <div className="kb-card kb-pred-compact kb-skel-group" role="status" aria-label="Loading predictions">
+          <div className="kb-skel-row kb-skel-row--between">
+            <span className="kb-skel kb-skel--sm" style={{ width: 120 }} />
+            <span className="kb-skel kb-skel--sm" style={{ width: 64 }} />
+          </div>
+          <span className="kb-skel kb-skel--md" style={{ width: '56%' }} />
+          <div className="kb-buckets kb-buckets--compact">
+            <span className="kb-skel" style={{ height: 34 }} />
+            <span className="kb-skel" style={{ height: 34 }} />
+            <span className="kb-skel" style={{ height: 34 }} />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="kb-section" aria-label="Over Predictions">
       <div className="kb-card kb-pred-compact">

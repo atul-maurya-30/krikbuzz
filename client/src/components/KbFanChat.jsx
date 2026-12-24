@@ -79,8 +79,15 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
       </div>
 
       <div ref={scrollRef} className="kb-panel__scroll" role="log" aria-live="polite">
-        {loading ? (
-          <div className="kb-empty">Loading chat messages...</div>
+        {loading && messages.length === 0 ? (
+          <div className="kb-skel-group" role="status" aria-label="Loading chat messages">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="kb-skel-group" style={{ padding: '6px 2px', gap: 5 }}>
+                <span className="kb-skel kb-skel--sm" style={{ width: 88 }} />
+                <span className="kb-skel kb-skel--md" style={{ width: i === 1 ? '68%' : '86%' }} />
+              </div>
+            ))}
+          </div>
         ) : messages.length === 0 ? (
           <div className="kb-empty">No messages yet. Cheer for your team!</div>
         ) : (
