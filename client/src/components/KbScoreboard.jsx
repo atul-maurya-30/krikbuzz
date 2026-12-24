@@ -63,7 +63,13 @@ export function KbScoreboard({
           <span className="kb-score__subtitle">{view.maxOvers} overs</span>
         </div>
         <span className="kb-score__status">
-          {wsStatus === 'live' ? 'In Progress' : wsStatus === 'offline' ? 'Offline' : 'Loading...'}
+          {(showTarget && runsNeeded <= 0) || (view.inningsEnded && view.innings === 2)
+            ? 'Match Complete'
+            : wsStatus === 'live'
+            ? 'In Progress'
+            : wsStatus === 'offline'
+            ? 'Offline'
+            : 'Loading...'}
         </span>
       </div>
 

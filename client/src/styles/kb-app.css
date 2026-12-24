@@ -262,11 +262,11 @@ select:focus-visible {
 
 .kb-toast {
   position: fixed;
-  top: 62px;
+  bottom: calc(70px + env(safe-area-inset-bottom));
   right: 12px;
   left: 12px;
   z-index: 50;
-  max-width: 400px;
+  max-width: 380px;
   margin-left: auto;
   box-shadow: var(--kb-shadow-xl);
   border-radius: var(--kb-radius-sm);
@@ -1057,7 +1057,7 @@ select:focus-visible {
 }
 
 .kb-feed__over-col {
-  width: 48px;
+  width: 60px;
   flex-shrink: 0;
   text-align: right;
   padding-top: 2px;
@@ -1069,6 +1069,7 @@ select:focus-visible {
   font-weight: 700;
   color: var(--kb-text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .kb-feed__text-col {
@@ -1871,9 +1872,18 @@ select:focus-visible {
   .kb-layout {
     grid-template-columns: minmax(0, 8fr) minmax(320px, 4fr);
   }
+  .kb-toast {
+    bottom: 76px;
+    right: 20px;
+    left: auto;
+  }
   .kb-rail {
     position: sticky;
     top: 68px;
+    align-self: start;
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    scrollbar-width: thin;
     padding-bottom: 68px;
   }
   .kb-desktop-only {

@@ -374,6 +374,13 @@ export default function App() {
 
   const leaderboardCard = <KbLeaderboard leaderboard={leaderboard} currentUserId={user?.id} />;
 
+  useEffect(() => {
+    if (!isAiOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [isAiOpen]);
+
   function handleMainTab(tab) {
     setMainTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -422,7 +429,7 @@ export default function App() {
       )}
 
       {liveMatches.length > 0 && (
-        <div className="kb-scorestrip" aria-label="Live cricket matches around the world">
+        <div className={mobileNav === 'live' ? 'kb-scorestrip' : 'kb-scorestrip kb-desktop-only'} aria-label="Live cricket matches around the world">
           <div className="kb-scorestrip__inner">
             <span className="kb-scorestrip__label">World Live:</span>
             {liveMatches.slice(0, 12).map((lm, idx) => (

@@ -230,14 +230,14 @@ export function describeDelivery(ball) {
   if (ball.runs === 4) {
     const fourPairs = isSpin
       ? [
-          { shot: 'crisp sweep', zones: ['deep square leg', 'fine leg'] },
+          { shot: 'sweep', zones: ['deep square leg', 'fine leg'] },
           { shot: 'inside-out drive', zones: ['extra cover', 'deep cover'] },
           { shot: 'late cut', zones: ['third man', 'backward point'] },
           { shot: 'cover drive', zones: ['extra cover', 'long-off'] }
         ]
       : [
           { shot: 'punchy cover drive', zones: ['extra cover', 'deep cover'] },
-          { shot: 'crisp square cut', zones: ['backward point', 'third man'] },
+          { shot: 'square cut', zones: ['backward point', 'third man'] },
           { shot: 'whipped flick', zones: ['deep square leg', 'mid-wicket'] },
           { shot: 'on-drive', zones: ['mid-on', 'long-on'] }
         ];
