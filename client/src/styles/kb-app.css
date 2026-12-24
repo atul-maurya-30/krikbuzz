@@ -2170,3 +2170,224 @@ select:focus-visible {
     animation: none;
   }
 }
+
+/* Gradient Interactive Ask the Match Button & Sleek Header Pills */
+@keyframes kb-ask-gradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.kb-header__btn {
+  border-radius: var(--kb-radius-pill);
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.kb-header__btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+@keyframes kb-ask-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 122, 94, 0.45), 0 6px 18px rgba(0, 92, 70, 0.38); }
+  50% { box-shadow: 0 0 0 6px rgba(0, 122, 94, 0), 0 8px 24px rgba(0, 92, 70, 0.56); }
+}
+
+.kb-header__btn--ask {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  justify-content: center;
+  background: linear-gradient(135deg, #ffffff 0%, #d1fae5 100%);
+  background-size: 200% 200%;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  color: #007a5e;
+  animation: kb-ask-gradient 4.5s ease infinite, kb-ask-glow 2.4s ease-in-out infinite;
+  transition: transform 160ms ease;
+}
+
+.kb-ai-fab {
+  background: linear-gradient(135deg, #007a5e 0%, #009270 55%, #10b981 100%);
+  background-size: 200% 200%;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  color: var(--kb-white);
+  animation: kb-ask-gradient 4.5s ease infinite, kb-ask-glow 2.4s ease-in-out infinite;
+  transition: transform 160ms ease;
+}
+
+.kb-header__btn--ask:hover,
+.kb-ai-fab:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+@keyframes kb-ask-shimmer {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  55%, 100% { transform: translateX(240%) skewX(-20deg); }
+}
+
+@keyframes kb-star-twinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.22) rotate(12deg); }
+}
+
+.kb-header__btn--ask,
+.kb-ai-fab {
+  position: relative;
+  overflow: hidden;
+}
+
+.kb-header__btn--ask::after,
+.kb-ai-fab::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent);
+  animation: kb-ask-shimmer 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.kb-header__btn--ask svg,
+.kb-ai-fab svg {
+  position: relative;
+  z-index: 1;
+  animation: kb-star-twinkle 2.2s ease-in-out infinite;
+}
+
+.kb-account__trigger {
+  border-radius: var(--kb-radius-pill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-header__btn--ask,
+  .kb-ai-fab,
+  .kb-header__btn--ask::after,
+  .kb-ai-fab::after,
+  .kb-header__btn--ask svg,
+  .kb-ai-fab svg {
+    animation: none;
+  }
+}
+
+/* Minimalist Borderless Ask the Match Surface Elevation */
+.kb-ai-backdrop {
+  background: rgba(0, 0, 0, 0.25);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.kb-ai-drawer {
+  border: none;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.08);
+}
+
+@media (min-width: 768px) {
+  .kb-ai-drawer {
+    border-left: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: -8px 0 30px rgba(0, 0, 0, 0.08);
+  }
+}
+
+.kb-ai-drawer__panel .kb-ask__suggest-btn {
+  border: none;
+  background: #f4f5f7;
+  border-radius: 12px;
+}
+
+.kb-ai-drawer__panel .kb-ask__suggest-btn:hover:not(:disabled) {
+  background: #ecfdf5;
+  color: #007a5e;
+}
+
+.kb-ai-drawer__panel .kb-ask__bubble--grounded {
+  border: none;
+  background: #ecfdf5;
+  color: #064e3b;
+  border-radius: 14px;
+}
+
+.kb-ai-drawer__panel .kb-panel__form {
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  background: #ffffff;
+}
+
+.kb-ai-drawer__panel .kb-input {
+  border: none;
+  background: #f4f5f7;
+  border-radius: var(--kb-radius-pill);
+  padding: 10px 16px;
+}
+
+.kb-ai-drawer__panel .kb-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3);
+}
+
+.kb-ai-drawer__panel .kb-btn-icon {
+  border: none;
+  background: #f4f5f7;
+  border-radius: 50%;
+}
+
+.kb-ai-drawer__panel .kb-ask__send {
+  border-radius: 50%;
+}
+
+/* Keep the fan-facing Ask surface calm and compact on mobile. */
+.kb-ai-fab {
+  background: #00856a;
+  border: none;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+  animation: none;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.kb-ai-fab::after,
+.kb-ai-fab svg {
+  animation: none;
+}
+
+.kb-ai-fab::after {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .kb-ai-drawer {
+    inset: auto 0 0;
+    height: min(86dvh, 720px);
+    max-height: 86dvh;
+    border-radius: 20px 20px 0 0;
+    transform: translateY(100%);
+  }
+
+  .kb-ai-drawer--open {
+    transform: translateY(0);
+  }
+
+  .kb-ai-drawer .kb-ai-drawer__panel {
+    position: relative;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .kb-ai-drawer .kb-ai-drawer__panel::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    border-radius: var(--kb-radius-pill);
+    background: rgba(255, 255, 255, 0.62);
+    transform: translateX(-50%);
+  }
+
+  .kb-ai-drawer__header {
+    padding-top: 20px;
+  }
+}
