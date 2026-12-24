@@ -8,6 +8,7 @@ import {
   getUnscoredPredictionsForOver,
   markPredictionScored,
   getLeaderboard,
+  clearChatMessages,
   saveInningsSummary
 } from './db.js';
 import { computeScoreboard, getBucket, scorePrediction } from './cricket.js';
@@ -144,7 +145,7 @@ async function scoreCompletedOver(matchId, cycle, innings, over, cycleBalls) {
   await Promise.all(
     unscored.map((pred) => markPredictionScored(pred.id, scorePrediction(pred.bucket, actualBucket)))
   );
-  const leaderboard = await getLeaderboard(matchId);
+  const leaderboard = await getLeaderboard(matchId, cycle);
   broadcastToMatch(matchId, { type: 'leaderboard', cycle, innings, over, actualBucket, overRuns, leaderboard });
 }
 
@@ -162,6 +163,7 @@ async function advanceAndPrune(matchId) {
   if (newCycle === null) return null;
   const keepFromCycle = newCycle - config.ballRetentionCycles + 1;
   pruneOldCycles(matchId, keepFromCycle).catch(() => {});
+  clearChatMessages(matchId).catch(() => {});
   broadcastToMatch(matchId, { type: 'match_reset', matchId, cycle: newCycle });
   return newCycle;
 }

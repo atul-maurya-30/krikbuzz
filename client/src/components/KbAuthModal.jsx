@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { kbFetch } from '../api/kbClient.js';
 
 export function KbAuthModal({ onAuthSuccess, onClose }) {
@@ -7,6 +7,7 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -26,22 +27,6 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
       const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
       const body = mode === 'signup' ? { email, password, name } : { email, password };
       const data = await kbFetch(endpoint, { method: 'POST', body });
-      onAuthSuccess(data.token, data.user);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function continueAsGuest() {
-    setError('');
-    setBusy(true);
-    try {
-      const data = await kbFetch('/api/auth/login', {
-        method: 'POST',
-        body: { email: 'fan@krikbuzz.live', password: 'Fan@123' }
-      });
       onAuthSuccess(data.token, data.user);
     } catch (err) {
       setError(err.message);
@@ -88,10 +73,6 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
             </button>
           </div>
 
-          <button type="button" className="kb-btn-outline" disabled={busy} onClick={continueAsGuest}>
-            Continue as Guest
-          </button>
-
           {error && <div className="kb-banner kb-banner--red" role="alert">{error}</div>}
 
           <form className="kb-section" onSubmit={submit}>
@@ -128,18 +109,28 @@ export function KbAuthModal({ onAuthSuccess, onClose }) {
             </div>
             <div className="kb-field">
               <label htmlFor="kb-auth-password" className="kb-field__label">Password</label>
-              <input
-                id="kb-auth-password"
-                className="kb-input"
-                type="password"
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                minLength={6}
-                maxLength={128}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 characters"
-                required
-              />
+              <div className="kb-password-wrap">
+                <input
+                  id="kb-auth-password"
+                  className="kb-input"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  minLength={6}
+                  maxLength={128}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  required
+                />
+                <button
+                  type="button"
+                  className="kb-password-toggle"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <button type="submit" className="kb-btn-primary" disabled={busy}>
               {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}

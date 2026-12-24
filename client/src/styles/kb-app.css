@@ -1956,3 +1956,155 @@ select:focus-visible {
     animation: none;
   }
 }
+
+/* Interactive Account Avatar Dropdown & Password Toggle */
+.kb-account {
+  position: relative;
+}
+
+.kb-account__trigger {
+  gap: 6px;
+  padding: 0 8px 0 5px;
+}
+
+.kb-account__avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--kb-white);
+  color: var(--kb-emerald);
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kb-account__name {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-account__chev {
+  transition: transform 160ms ease;
+}
+
+.kb-account__chev--open {
+  transform: rotate(180deg);
+}
+
+.kb-account__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 224px;
+  background: var(--kb-surface);
+  color: var(--kb-text);
+  border: 1px solid var(--kb-border);
+  border-radius: 10px;
+  box-shadow: var(--kb-shadow-xl);
+  overflow: hidden;
+}
+
+.kb-account__info {
+  padding: 12px 14px;
+  display: grid;
+  gap: 3px;
+}
+
+.kb-account__info-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kb-account__full-name {
+  font-size: 0.86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-account__role {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: var(--kb-radius-sm);
+  background: var(--kb-emerald-soft);
+  color: var(--kb-emerald);
+  flex-shrink: 0;
+}
+
+.kb-account__role--admin {
+  background: var(--kb-amber-pill);
+  color: var(--kb-amber-ink);
+}
+
+.kb-account__email {
+  font-size: 0.74rem;
+  color: var(--kb-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-account__divider {
+  height: 1px;
+  background: var(--kb-divider);
+}
+
+.kb-account__logout {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--kb-red);
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.kb-account__logout:hover {
+  background: #fef2f2;
+}
+
+.kb-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.kb-password-wrap .kb-input {
+  width: 100%;
+  padding-right: 40px;
+}
+
+.kb-password-toggle {
+  position: absolute;
+  right: 4px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: var(--kb-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: var(--kb-radius-sm);
+}
+
+.kb-password-toggle:hover {
+  color: var(--kb-text);
+  background: var(--kb-surface-table);
+}

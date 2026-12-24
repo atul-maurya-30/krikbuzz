@@ -113,6 +113,8 @@ export default function App() {
     onCycleReset: () => {
       setSummaries([]);
       setMyPreds([]);
+      setChat([]);
+      setLeaderboard([]);
       setLastOverResult(null);
       setResetPendingBall(true);
       localStorage.removeItem(`kb_offline_${matchId}`);

@@ -507,10 +507,14 @@ export async function markPredictionScored(id, points) {
   sqlite.prepare('UPDATE predictions SET points = ?, scored = 1 WHERE id = ? AND scored = 0').run(points, id);
 }
 
-export async function getLeaderboard(matchId) {
+export async function getLeaderboard(matchId, cycle) {
+  const hasCycle = cycle !== undefined && cycle !== null && Number.isFinite(Number(cycle));
   if (useMongo) {
+    const matchFilter = hasCycle
+      ? { match_id: matchId, cycle: Number(cycle) }
+      : { match_id: matchId };
     return db.collection('predictions').aggregate([
-      { $match: { match_id: matchId } },
+      { $match: matchFilter },
       {
         $group: {
           _id: { userId: '$user_id', name: '$user_name' },
@@ -534,6 +538,19 @@ export async function getLeaderboard(matchId) {
       { $sort: { points: -1, exactHits: -1, scoredCount: -1 } }
     ]).toArray();
   }
+  if (hasCycle) {
+    return sqlite.prepare(
+      `SELECT user_id AS userId, user_name AS name,
+              COALESCE(SUM(points), 0) AS points,
+              SUM(CASE WHEN points = 10 THEN 1 ELSE 0 END) AS exactHits,
+              SUM(CASE WHEN scored = 1 THEN 1 ELSE 0 END) AS scoredCount,
+              COUNT(*) AS totalPredictions
+       FROM predictions
+       WHERE match_id = ? AND cycle = ?
+       GROUP BY user_id, user_name
+       ORDER BY points DESC, exactHits DESC, scoredCount DESC`
+    ).all(matchId, Number(cycle));
+  }
   return sqlite.prepare(
     `SELECT user_id AS userId, user_name AS name,
             COALESCE(SUM(points), 0) AS points,
@@ -545,6 +562,14 @@ export async function getLeaderboard(matchId) {
      GROUP BY user_id, user_name
      ORDER BY points DESC, exactHits DESC, scoredCount DESC`
   ).all(matchId);
+}
+
+export async function clearChatMessages(matchId) {
+  if (useMongo) {
+    await db.collection('chat_messages').deleteMany({ match_id: matchId });
+    return;
+  }
+  sqlite.prepare('DELETE FROM chat_messages WHERE match_id = ?').run(matchId);
 }
 
 export async function insertChatMessage({ matchId, userId, userName, userRole = 'fan', text }) {

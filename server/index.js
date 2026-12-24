@@ -215,7 +215,7 @@ export function createApp() {
     try {
       const match = await getMatchById(req.params.id);
       if (!match) return res.status(404).json({ error: 'Match not found' });
-      res.json({ leaderboard: await getLeaderboard(req.params.id) });
+      res.json({ leaderboard: await getLeaderboard(req.params.id, match.currentCycle) });
     } catch (err) {
       return serverError(res, err);
     }

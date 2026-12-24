@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kb-pwa-v15';
+const CACHE_NAME = 'kb-pwa-v16';
 const SHELL_URLS = ['/', '/favicon.png', '/manifest.webmanifest', '/kb-icon-192.png', '/kb-icon-512.png'];
 
 self.addEventListener('install', (event) => {
