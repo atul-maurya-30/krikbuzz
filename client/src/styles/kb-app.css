@@ -1045,7 +1045,7 @@ select:focus-visible {
   border-bottom: 1px solid var(--kb-divider);
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
 }
 
 .kb-feed__item:last-child {
@@ -1053,7 +1053,7 @@ select:focus-visible {
 }
 
 .kb-feed__over-col {
-  width: 60px;
+  width: 52px;
   flex-shrink: 0;
   text-align: right;
   padding-top: 2px;
