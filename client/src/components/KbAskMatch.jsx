@@ -115,7 +115,7 @@ export function KbAskMatch({ matchId, onClose, isOpen = true }) {
     <section className={`kb-card kb-panel ${onClose ? 'kb-ai-drawer__panel' : ''}`} aria-label="Ask the Match AI">
       <div className={onClose ? 'kb-ai-drawer__header' : 'kb-card__header'}>
         <span className={onClose ? 'kb-ai-drawer__title' : 'kb-card__eyebrow'}>
-          <Sparkles size={15} color={onClose ? '#ffffff' : '#009270'} aria-hidden="true" />
+          <Sparkles size={15} color={onClose ? '#ffffff' : 'var(--kb-emerald-text)'} aria-hidden="true" />
           Ask the Match
         </span>
         <div className="kb-ask__actions">

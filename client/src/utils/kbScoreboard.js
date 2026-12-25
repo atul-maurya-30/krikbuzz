@@ -162,6 +162,14 @@ export function computeMatchView(balls, match) {
     isWicket: b.isWicket,
     extraType: b.extraType
   }));
+  const recentBalls = cur.balls.slice(-10).map((b) => ({
+    seq: b.seq,
+    innings: Number(b.innings || cur.innings),
+    over: Number(b.over || 0),
+    runs: b.runs,
+    isWicket: b.isWicket,
+    extraType: b.extraType
+  }));
   const currentOverRuns = activeOverBalls.reduce((sum, b) => sum + Number(b.runs || 0) + Number(b.extras || 0), 0);
   const ballsLeftInOver = 6 - (cur.legalBalls % 6);
 
@@ -222,6 +230,7 @@ export function computeMatchView(balls, match) {
     currentOver: currentOverNumber,
     inningsEnded,
     currentOverBalls,
+    recentBalls,
     currentOverRuns,
     ballsLeftInOver,
     nextPredictable,

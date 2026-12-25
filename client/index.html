@@ -3,11 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#009270" />
+    <meta name="theme-color" content="#00785c" />
     <meta name="author" content="Atul" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/kb-icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem('kb_theme');
+          const theme = saved === 'dark' || saved === 'light' ? saved : 'light';
+          document.documentElement.dataset.kbTheme = theme;
+          document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0A3D31' : '#00785c';
+        } catch {
+          document.documentElement.dataset.kbTheme = 'light';
+        }
+      })();
+    </script>
     <title>Krikbuzz Live — Real-Time Cricket Match Centre</title>
   </head>
   <body>

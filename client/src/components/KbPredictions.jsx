@@ -114,7 +114,7 @@ export function KbPredictions({
 
         <div className="kb-pred-compact__prompt">
           <span className="kb-pred-compact__title">
-            <Zap size={13} color="#009270" aria-hidden="true" />
+            <Zap size={13} color="var(--kb-emerald-text)" aria-hidden="true" />
             {target ? `Predict Inn ${target.innings}, Over ${target.over}` : 'Predictions Closed'}
           </span>
           {nextPick ? (

@@ -4,6 +4,7 @@ import { Activity, ExternalLink, MessageSquare, Newspaper, Radio, Sparkles, Targ
 import { kbFetch } from './api/kbClient.js';
 import { useKbMatchStream } from './hooks/useKbMatchStream.js';
 import { computeMatchView } from './utils/kbScoreboard.js';
+import { handleKbTabKeyDown } from './utils/kbTabNavigation.js';
 import { KbTopbar } from './components/KbTopbar.jsx';
 import { KbAuthModal } from './components/KbAuthModal.jsx';
 import { KbScoreboard } from './components/KbScoreboard.jsx';
@@ -38,6 +39,7 @@ export default function App() {
   const [previewDetail, setPreviewDetail] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.kbTheme || 'light');
 
   // Desktop: mainTab controls left column; railTab controls sticky right rail
   const [mainTab, setMainTab] = useState('commentary');
@@ -53,6 +55,44 @@ export default function App() {
   const [wicketAlerts, setWicketAlerts] = useState(false);
   const [simulatorRunning, setSimulatorRunning] = useState(true);
   const [simBusy, setSimBusy] = useState(false);
+
+  useEffect(() => {
+    if (!previewItem && !isAiOpen && !showAuth) return undefined;
+
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const root = document.documentElement;
+    const previousBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow
+    };
+    const previousRootOverflow = root.style.overflow;
+
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+    root.style.overflow = 'hidden';
+
+    return () => {
+      Object.assign(body.style, previousBodyStyles);
+      root.style.overflow = previousRootOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [previewItem, isAiOpen, showAuth]);
+
+  useEffect(() => {
+    document.documentElement.dataset.kbTheme = theme;
+    try { localStorage.setItem('kb_theme', theme); } catch {}
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = theme === 'dark' ? '#0A3D31' : '#00785c';
+  }, [theme]);
 
   const [token, setToken] = useState(() => localStorage.getItem('kb_token') || '');
   const [user, setUser] = useState(() => {
@@ -400,9 +440,10 @@ export default function App() {
   const miniRateText = view.innings === 2 && miniFirstInn
     ? (miniRunsNeeded > 0 ? `Need ${miniRunsNeeded} off ${miniBallsLeft}` : 'Target reached')
     : `CRR ${view.runRate}`;
+  const worldLiveMatches = liveMatches.filter((liveMatch) => liveMatch.isLive);
 
   return (
-    <div>
+    <div className={`kb-app-shell ${worldLiveMatches.length > 0 ? 'kb-app-shell--live-strip' : ''}`}>
       <KbTopbar
         wsStatus={wsStatus}
         wicketAlerts={wicketAlerts}
@@ -413,6 +454,8 @@ export default function App() {
         mainTab={mainTab}
         onMainTabChange={handleMainTab}
         onOpenAsk={() => setIsAiOpen(true)}
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
       />
 
       {mobileNav !== 'live' && (
@@ -430,11 +473,11 @@ export default function App() {
         </div>
       )}
 
-      {liveMatches.length > 0 && (
-        <div className={mobileNav === 'live' ? 'kb-scorestrip' : 'kb-scorestrip kb-desktop-only'} aria-label="Live cricket matches around the world">
+      {worldLiveMatches.length > 0 && (
+        <div className="kb-scorestrip" aria-label="Live cricket matches around the world">
           <div className="kb-scorestrip__inner">
             <span className="kb-scorestrip__label">World Live:</span>
-            {liveMatches.slice(0, 12).map((lm, idx) => (
+            {worldLiveMatches.slice(0, 12).map((lm, idx) => (
               <button
                 key={`${lm.id}-${idx}`}
                 type="button"
@@ -482,7 +525,13 @@ export default function App() {
             </div>
 
             {/* Desktop main tab views (tab switcher lives in top emerald header) */}
-            <div className="kb-desktop-only kb-section">
+            <div
+              id="kb-main-panel-desktop"
+              className="kb-desktop-only kb-section"
+              role="tabpanel"
+              aria-labelledby={`kb-main-tab-desktop-${mainTab}`}
+              tabIndex={0}
+            >
               {mainTab === 'commentary' && <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />}
               {mainTab === 'scorecard' && <KbFullScorecard view={view} />}
               {mainTab === 'news' && <KbNewsFeed articles={news} loading={newsLoading} error={newsError} limit={12} onSelect={setPreviewItem} />}
@@ -492,60 +541,80 @@ export default function App() {
             <div className="kb-mobile-only kb-section">
               {mobileNav === 'live' && (
                 <>
-                  <div className="kb-subnav kb-subnav--card" role="tablist" aria-label="Live match views">
+                  <div className="kb-subnav kb-subnav--card" role="tablist" aria-label="Live match views" aria-orientation="horizontal">
                     <div className="kb-subnav__inner">
                       <button
+                        id="kb-live-tab-commentary"
                         type="button"
                         role="tab"
-                        aria-selected={mainTab === 'commentary'}
-                        className={`kb-subnav__tab ${mainTab === 'commentary' ? 'kb-subnav__tab--active' : ''}`}
+                        aria-selected={mainTab !== 'scorecard'}
+                        aria-controls="kb-live-panel"
+                        tabIndex={mainTab !== 'scorecard' ? 0 : -1}
+                        className={`kb-subnav__tab ${mainTab !== 'scorecard' ? 'kb-subnav__tab--active' : ''}`}
                         onClick={() => handleMainTab('commentary')}
+                        onKeyDown={(event) => handleKbTabKeyDown(event, [{ id: 'commentary' }, { id: 'scorecard' }], mainTab === 'scorecard' ? 'scorecard' : 'commentary', handleMainTab, 'kb-live-tab')}
                       >
                         Commentary
                       </button>
                       <button
+                        id="kb-live-tab-scorecard"
                         type="button"
                         role="tab"
                         aria-selected={mainTab === 'scorecard'}
+                        aria-controls="kb-live-panel"
+                        tabIndex={mainTab === 'scorecard' ? 0 : -1}
                         className={`kb-subnav__tab ${mainTab === 'scorecard' ? 'kb-subnav__tab--active' : ''}`}
                         onClick={() => handleMainTab('scorecard')}
+                        onKeyDown={(event) => handleKbTabKeyDown(event, [{ id: 'commentary' }, { id: 'scorecard' }], mainTab === 'scorecard' ? 'scorecard' : 'commentary', handleMainTab, 'kb-live-tab')}
                       >
                         Scorecard
                       </button>
                     </div>
                   </div>
-                  {mainTab === 'scorecard' ? (
-                    <KbFullScorecard view={view} />
-                  ) : (
-                    <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />
-                  )}
+                  <div id="kb-live-panel" role="tabpanel" aria-labelledby={mainTab === 'scorecard' ? 'kb-live-tab-scorecard' : 'kb-live-tab-commentary'} tabIndex={0}>
+                    {mainTab === 'scorecard' ? (
+                      <KbFullScorecard view={view} />
+                    ) : (
+                      <KbBallFeed balls={balls} summaries={summaries} recentMatches={recentMatches} />
+                    )}
+                  </div>
                 </>
               )}
               {mobileNav === 'predict' && (
                 <>
-                  <div className="kb-subnav kb-subnav--card" role="tablist" aria-label="Prediction views">
+                  <div className="kb-subnav kb-subnav--card" role="tablist" aria-label="Prediction views" aria-orientation="horizontal">
                     <div className="kb-subnav__inner">
                       <button
+                        id="kb-predict-tab-predict"
                         type="button"
                         role="tab"
                         aria-selected={predictSubTab === 'predict'}
+                        aria-controls="kb-predict-panel"
+                        tabIndex={predictSubTab === 'predict' ? 0 : -1}
                         className={`kb-subnav__tab ${predictSubTab === 'predict' ? 'kb-subnav__tab--active' : ''}`}
                         onClick={() => setPredictSubTab('predict')}
+                        onKeyDown={(event) => handleKbTabKeyDown(event, [{ id: 'predict' }, { id: 'leaderboard' }], predictSubTab, setPredictSubTab, 'kb-predict-tab')}
                       >
                         Predictions
                       </button>
                       <button
+                        id="kb-predict-tab-leaderboard"
                         type="button"
                         role="tab"
                         aria-selected={predictSubTab === 'leaderboard'}
+                        aria-controls="kb-predict-panel"
+                        tabIndex={predictSubTab === 'leaderboard' ? 0 : -1}
                         className={`kb-subnav__tab ${predictSubTab === 'leaderboard' ? 'kb-subnav__tab--active' : ''}`}
                         onClick={() => setPredictSubTab('leaderboard')}
+                        onKeyDown={(event) => handleKbTabKeyDown(event, [{ id: 'predict' }, { id: 'leaderboard' }], predictSubTab, setPredictSubTab, 'kb-predict-tab')}
                       >
                         Leaderboard
                       </button>
                     </div>
                   </div>
-                  {predictSubTab === 'leaderboard' ? leaderboardCard : predictionCard}
+                  <div id="kb-predict-panel" role="tabpanel" aria-labelledby={predictSubTab === 'leaderboard' ? 'kb-predict-tab-leaderboard' : 'kb-predict-tab-predict'} tabIndex={0}>
+                    {predictSubTab === 'leaderboard' ? leaderboardCard : predictionCard}
+                  </div>
                 </>
               )}
               {mobileNav === 'chat' && <div className="kb-mobile-chat-view">{chatCard}</div>}
@@ -581,16 +650,20 @@ export default function App() {
           <aside className="kb-rail kb-desktop-only" aria-label="Predictions, Fan Chat, and Leaderboard">
             {predictionCard}
 
-            <div className="kb-card">
-              <div className="kb-subnav kb-subnav--rail" role="tablist" aria-label="Interactive match tools">
+            <div className="kb-card kb-rail__interactive">
+              <div className="kb-subnav kb-subnav--rail" role="tablist" aria-label="Interactive match tools" aria-orientation="horizontal">
                 <div className="kb-subnav__inner">
                   {RAIL_TABS.map((t) => (
                     <button
                       key={t.id}
+                      id={`kb-rail-tab-${t.id}`}
                       type="button"
                       role="tab"
                       aria-selected={railTab === t.id}
+                      aria-controls="kb-rail-panel"
+                      tabIndex={railTab === t.id ? 0 : -1}
                       onClick={() => setRailTab(t.id)}
+                      onKeyDown={(event) => handleKbTabKeyDown(event, RAIL_TABS, railTab, setRailTab, 'kb-rail-tab')}
                       className={`kb-subnav__tab kb-subnav__tab--rail ${railTab === t.id ? 'kb-subnav__tab--active' : ''}`}
                     >
                       {t.label}
@@ -598,7 +671,7 @@ export default function App() {
                   ))}
                 </div>
               </div>
-              <div className="kb-rail__panel">
+              <div id="kb-rail-panel" className="kb-rail__panel" role="tabpanel" aria-labelledby={`kb-rail-tab-${railTab}`} tabIndex={0}>
                 {railTab === 'chat' && chatCard}
                 {railTab === 'leaderboard' && leaderboardCard}
               </div>
@@ -631,7 +704,20 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Floating Ask the Match Button & Responsive Sidebar Drawer */}
+      <div className="kb-ai-fab-dock">
+        <button
+          type="button"
+          className="kb-ai-fab"
+          onClick={() => setIsAiOpen(true)}
+          aria-label="Open Ask the Match"
+          title="Ask the Match"
+        >
+          <span className="kb-ai-fab__icon" aria-hidden="true"><Sparkles size={24} /></span>
+          <span className="kb-ai-fab__label">Ask the Match</span>
+        </button>
+      </div>
+
+      {/* Ask the Match drawer */}
       <div
         className={`kb-ai-backdrop ${isAiOpen ? 'kb-ai-backdrop--open' : ''}`}
         aria-hidden="true"
@@ -644,19 +730,6 @@ export default function App() {
       >
         <KbAskMatch matchId={matchId} isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
       </div>
-      <div className={`kb-ai-fab-wrap ${isAiOpen ? 'kb-ai-fab-wrap--hidden' : ''}`}>
-        <button
-          type="button"
-          className="kb-ai-fab"
-          onClick={() => setIsAiOpen((prev) => !prev)}
-          aria-expanded={isAiOpen}
-          aria-label="Open Ask the Match"
-        >
-          <Sparkles size={16} aria-hidden="true" />
-          <span className="kb-ai-fab__label">Ask the Match</span>
-        </button>
-      </div>
-
       {showAuth && <KbAuthModal onAuthSuccess={handleAuthSuccess} onClose={() => setShowAuth(false)} />}
 
       {previewItem && (

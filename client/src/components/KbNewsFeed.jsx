@@ -19,7 +19,7 @@ export function KbNewsFeed({ articles = [], loading = false, error = '', limit =
     <section className="kb-card" aria-label={title}>
       <div className="kb-card__header">
         <span className="kb-card__eyebrow">
-          <Newspaper size={14} color="#009270" aria-hidden="true" />
+          <Newspaper size={14} color="var(--kb-emerald-text)" aria-hidden="true" />
           {title}
         </span>
         <span className="kb-muted">Official RSS headlines</span>

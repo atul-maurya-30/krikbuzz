@@ -22,8 +22,19 @@ export function KbScoreboard({
     ? ((runsNeeded / ballsRemaining) * 6).toFixed(2)
     : '0.00';
   const teamShort = view.battingTeam === 'Australia' ? 'AUS' : 'IND';
+  const latestRecentBall = view.recentBalls[view.recentBalls.length - 1];
+  const currentOverBalls = latestRecentBall
+    ? view.recentBalls.filter((ball) => ball.innings === latestRecentBall.innings && ball.over === latestRecentBall.over)
+    : [];
   const lastSeenSeqRef = useRef(0);
+  const recentScrollRef = useRef(null);
+  const followLatestRecentRef = useRef(true);
   const [activeMoment, setActiveMoment] = useState(null);
+
+  useEffect(() => {
+    const strip = recentScrollRef.current;
+    if (strip && followLatestRecentRef.current) strip.scrollLeft = strip.scrollWidth;
+  }, [view.latestSeq, view.recentBalls.length]);
 
   useEffect(() => {
     const seq = view.latestSeq || 0;
@@ -223,15 +234,39 @@ export function KbScoreboard({
             </div>
           </div>
 
-          <div className="kb-recent">
-            <span className="kb-recent__label">Recent:</span>
-            {view.currentOverBalls.length === 0 ? (
-              <span className="kb-recent__empty">New over starting...</span>
-            ) : (
-              view.currentOverBalls.map((b) => (
-                <KbBallBadge key={b.seq} runs={b.runs} isWicket={b.isWicket} extraType={b.extraType} size="sm" />
-              ))
-            )}
+          <div className="kb-recent" aria-label="Recent delivery results">
+            <span className="kb-recent__label kb-recent__label--last10">Last 10:</span>
+            <span className="kb-recent__label kb-recent__label--over">
+              Over {latestRecentBall?.over ?? view.currentOver}:
+            </span>
+            <div
+              ref={recentScrollRef}
+              className="kb-recent__track"
+              aria-label="Recent delivery results"
+              tabIndex={0}
+              onScroll={() => {
+                const strip = recentScrollRef.current;
+                if (strip) {
+                  followLatestRecentRef.current = strip.scrollWidth - strip.clientWidth - strip.scrollLeft <= 12;
+                }
+              }}
+            >
+              <div className="kb-recent__items kb-recent__items--last10">
+                {view.recentBalls.map((b, index) => (
+                  <React.Fragment key={b.seq}>
+                    {b.over > 0 && (index === 0 || view.recentBalls[index - 1].innings !== b.innings || view.recentBalls[index - 1].over !== b.over) && (
+                      <span className="kb-recent__over">Ov {b.over}</span>
+                    )}
+                    <KbBallBadge runs={b.runs} isWicket={b.isWicket} extraType={b.extraType} size="sm" />
+                  </React.Fragment>
+                ))}
+              </div>
+              <div className="kb-recent__items kb-recent__items--over">
+                {currentOverBalls.length > 0 ? currentOverBalls.map((ball) => (
+                  <KbBallBadge key={ball.seq} runs={ball.runs} isWicket={ball.isWicket} extraType={ball.extraType} size="sm" />
+                )) : <span className="kb-recent__empty">No balls yet</span>}
+              </div>
+            </div>
           </div>
 
           {user?.role === 'admin' && (

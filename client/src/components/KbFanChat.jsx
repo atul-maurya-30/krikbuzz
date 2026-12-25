@@ -72,7 +72,7 @@ export function KbFanChat({ matchId, messages, loading, user, token, onNeedAuth,
     <section className="kb-card kb-panel" aria-label="Live Fan Chat">
       <div className="kb-card__header">
         <span className="kb-card__eyebrow">
-          <MessageSquare size={14} color="#009270" aria-hidden="true" />
+          <MessageSquare size={14} color="var(--kb-emerald-text)" aria-hidden="true" />
           Live Fan Chat
         </span>
         <span className="kb-muted">Keep it respectful</span>

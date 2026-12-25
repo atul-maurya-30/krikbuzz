@@ -6,7 +6,7 @@ export function KbLeaderboard({ leaderboard, currentUserId }) {
     <section className="kb-card" aria-label="Prediction Leaderboard">
       <div className="kb-card__header">
         <span className="kb-card__eyebrow">
-          <Trophy size={15} color="#009270" aria-hidden="true" />
+          <Trophy size={15} color="var(--kb-emerald-text)" aria-hidden="true" />
           Live Prediction Leaderboard
         </span>
         <span className="kb-muted">All-Time · Auto-scored after each over</span>
@@ -32,7 +32,7 @@ export function KbLeaderboard({ leaderboard, currentUserId }) {
                   <tr key={row.userId} className={isMe ? 'kb-table__row--me' : ''}>
                     <td><strong>#{idx + 1}</strong></td>
                     <td>
-                      {row.name} {isMe && <span style={{ color: '#009270', fontSize: '0.75rem' }}>(You)</span>}
+                      {row.name} {isMe && <span style={{ color: 'var(--kb-emerald-text)', fontSize: '0.75rem' }}>(You)</span>}
                     </td>
                     <td className="kb-table__num">{row.exactHits ?? 0}</td>
                     <td className="kb-table__pts">{row.points}</td>

@@ -20,7 +20,7 @@ const KbBallRow = React.memo(function KbBallRow({ ball }) {
       <div className="kb-feed__over-col">
         <span className="kb-feed__over">{overLabel}</span>
       </div>
-      <KbBallBadge runs={ball.runs} isWicket={ball.isWicket} extraType={ball.extraType} />
+      <KbBallBadge runs={ball.runs} isWicket={ball.isWicket} extraType={ball.extraType} size="sm" />
       <div className="kb-feed__text-col">
         {ball.commentary ? (
           <p className="kb-feed__text">{ball.commentary}</p>
@@ -62,7 +62,7 @@ export function KbBallFeed({ balls, summaries, recentMatches = [] }) {
       <div className="kb-card">
         <div className="kb-card__header">
           <span className="kb-card__eyebrow">
-            <Radio size={14} color="#009270" aria-hidden="true" />
+            <Radio size={14} color="var(--kb-emerald-text)" aria-hidden="true" />
             Ball-by-Ball Commentary
           </span>
         </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, ChevronDown, LogIn, LogOut, Shield, Sparkles } from 'lucide-react';
+import { Bell, ChevronDown, LogIn, LogOut, Moon, Shield, Sparkles, Sun } from 'lucide-react';
+import { handleKbTabKeyDown } from '../utils/kbTabNavigation.js';
 
 const HEADER_TABS = [
   { id: 'commentary', label: 'Commentary' },
@@ -16,7 +17,9 @@ export function KbTopbar({
   onOpenAuth,
   mainTab,
   onMainTabChange,
-  onOpenAsk
+  onOpenAsk,
+  theme,
+  onToggleTheme
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -53,12 +56,18 @@ export function KbTopbar({
             </span>
           </div>
 
-          <nav className="kb-header__nav" aria-label="Primary sections">
+          <nav className="kb-header__nav" role="tablist" aria-label="Main match views" aria-orientation="horizontal">
             {HEADER_TABS.map((t) => (
               <button
                 key={t.id}
+                id={`kb-main-tab-desktop-${t.id}`}
                 type="button"
+                role="tab"
+                aria-selected={mainTab === t.id}
+                aria-controls="kb-main-panel-desktop"
+                tabIndex={mainTab === t.id ? 0 : -1}
                 onClick={() => onMainTabChange?.(t.id)}
+                onKeyDown={(event) => handleKbTabKeyDown(event, HEADER_TABS, mainTab, (id) => onMainTabChange?.(id), 'kb-main-tab-desktop')}
                 className={`kb-header__nav-btn ${mainTab === t.id ? 'kb-header__nav-btn--active' : ''}`}
               >
                 {t.label}
@@ -81,7 +90,16 @@ export function KbTopbar({
           )}
           <button
             type="button"
-            className={`kb-header__btn ${wicketAlerts ? 'kb-header__btn--alert-on' : ''}`}
+            className="kb-header__btn kb-theme-toggle"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className={`kb-header__btn kb-header__icon-btn ${wicketAlerts ? 'kb-header__btn--alert-on' : ''}`}
             onClick={onToggleAlerts}
             aria-label={wicketAlerts ? 'Disable wicket notifications' : 'Enable wicket notifications'}
             title="Wicket Notifications"
@@ -130,7 +148,13 @@ export function KbTopbar({
               )}
             </div>
           ) : (
-            <button type="button" className="kb-header__btn" onClick={onOpenAuth} aria-label="Sign In or Sign Up">
+            <button
+              type="button"
+              className="kb-header__btn kb-header__btn--auth"
+              onClick={onOpenAuth}
+              aria-label="Sign In or Sign Up"
+              title="Sign In or Sign Up"
+            >
               <LogIn size={14} aria-hidden="true" />
               <span>Sign In</span>
             </button>
