@@ -39,7 +39,7 @@ export const config = {
   ballRetentionCycles: isTest ? Math.max(1, Number(process.env.BALL_RETENTION_CYCLES || 2)) : 10,
   maxReplayBalls: 300,
 
-  // AI provider keys from env; model pools & quotas hardcoded
+  // AI provider keys from env; Groq is primary and Gemini is fallback.
   groq: {
     apiKey: process.env.GROQ_API_KEY || '',
     baseUrl: 'https://api.groq.com/openai/v1',
@@ -48,8 +48,6 @@ export const config = {
     moderationModel: 'openai/gpt-oss-safeguard-20b',
     summaryModel: 'openai/gpt-oss-120b'
   },
-  commentaryLlmMode: 'events',
-  commentaryDailyCap: 40,
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
     model: 'gemini-3.5-flash-lite'

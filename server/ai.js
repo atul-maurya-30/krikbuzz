@@ -4,26 +4,10 @@ const ABUSIVE_PATTERNS = [
   /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|slut|whore|idiot|moron|stupid|dumbass)\b/i,
   /\b(kill yourself|kys|die|hate you|chutiya|madarchod|behenchod|bhosdike|randi|gandu|harami)\b/i
 ];
+const COMMENTARY_BANNED_WORDS = /\b(?:delve|tapestry|testament|underscore|showcase|pivotal|crucial|seamless|robust|leverage|utilize|foster|elevate|holistic|synergy|landscape|realm|navigate|unlock|unleash|game-changer|cutting-edge|comprehensive|intricate|vibrant|bustling)\b/i;
+const COMMENTARY_BANNED_PATTERNS = /\b(?:it is not just|it's not just|more than just|furthermore|moreover|additionally|overall|in summary|ultimately|it is worth noting)\b/i;
 
 const cooldownUntil = new Map();
-let commentaryCallsDay = '';
-let commentaryCallsToday = 0;
-
-function canCallCommentaryLLM(ball) {
-  if (config.commentaryLlmMode === 'off') return false;
-  if (config.commentaryLlmMode === 'events') {
-    const exciting = ball.isWicket || ball.runs >= 4 || ball.extraType === 'noball';
-    if (!exciting) return false;
-  }
-  const today = new Date().toISOString().slice(0, 10);
-  if (commentaryCallsDay !== today) {
-    commentaryCallsDay = today;
-    commentaryCallsToday = 0;
-  }
-  if (commentaryCallsToday >= config.commentaryDailyCap) return false;
-  commentaryCallsToday += 1;
-  return true;
-}
 
 function getGroqModelsForTask(task) {
   if (task === 'moderation') {
@@ -165,189 +149,72 @@ async function callLLM(systemPrompt, userPrompt, { maxTokens = 160, timeoutMs = 
   return callGemini(systemPrompt, userPrompt, maxTokens, timeoutMs, task, temperature);
 }
 
-const SPIN_NAMES = new Set(['Kuldeep Yadav', 'Adam Zampa', 'Ravindra Jadeja', 'Glenn Maxwell']);
-
-function pick(list, seed, offset = 0) {
-  return list[Math.abs(Number(seed || 0) + offset) % list.length];
-}
-
 function capitalize(text) {
   if (!text) return '';
   return text.replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase());
 }
 
-function withArticle(phrase) {
-  return `${/^[aeiou]/i.test(String(phrase || '').trim()) ? 'an' : 'a'} ${phrase}`;
-}
-
-function pickShotZone(pairs, seed) {
-  const chosen = pick(pairs, seed, 2);
-  return { shot: chosen.shot, zone: pick(chosen.zones, seed, 3) };
-}
-
-export function describeDelivery(ball) {
-  const seed = Number(ball.seq || ball.ballInOver || 0);
-  const isSpin = SPIN_NAMES.has(ball.bowler);
-
-  const length = isSpin
-    ? pick(['tossed up', 'flighted', 'flatter', 'nagging length'], seed)
-    : pick(['good length', 'short of a length', 'full', 'back of a length', 'length'], seed);
-
-  const line = isSpin
-    ? pick(['on middle and off', 'outside off stump', 'turning into leg', 'around fifth stump'], seed, 1)
-    : pick(['outside off stump', 'on the stumps', 'just outside fourth stump', 'angling into the pads'], seed, 1);
-
-  if (ball.isWicket) {
-    if (ball.wicketType === 'lbw' || ball.wicketType === 'bowled') {
-      return { length, line, shot: 'defensive push', zone: 'the stumps' };
-    }
-    if (ball.wicketType === 'run out') {
-      return { length, line, shot: 'quick single attempt', zone: pick(['mid-off', 'cover', 'mid-wicket'], seed, 3) };
-    }
-    const wicketPairs = [
-      { shot: 'lofted slog', zones: ['deep mid-wicket', 'cow corner'] },
-      { shot: 'ambitious drive', zones: ['extra cover', 'mid-off'] },
-      { shot: 'pull shot', zones: ['deep square leg', 'mid-wicket'] },
-      { shot: 'heave down the ground', zones: ['long-on', 'long-off'] }
-    ];
-    return { length, line, ...pickShotZone(wicketPairs, seed) };
-  }
-  if (ball.runs === 6) {
-    const sixPairs = isSpin
-      ? [
-          { shot: 'slog sweep', zones: ['deep mid-wicket', 'cow corner'] },
-          { shot: 'lofted straight drive', zones: ['long-on', 'long-off'] },
-          { shot: 'inside-out loft', zones: ['deep extra cover', 'long-off'] }
-        ]
-      : [
-          { shot: 'clean pull shot', zones: ['deep square leg', 'deep mid-wicket'] },
-          { shot: 'lofted straight drive', zones: ['long-on', 'long-off'] },
-          { shot: 'hook shot', zones: ['fine leg', 'deep backward square'] },
-          { shot: 'pick-up flick', zones: ['deep mid-wicket', 'deep square leg'] }
-        ];
-    return { length, line, ...pickShotZone(sixPairs, seed) };
-  }
-  if (ball.runs === 4) {
-    const fourPairs = isSpin
-      ? [
-          { shot: 'sweep', zones: ['deep square leg', 'fine leg'] },
-          { shot: 'inside-out drive', zones: ['extra cover', 'deep cover'] },
-          { shot: 'late cut', zones: ['third man', 'backward point'] },
-          { shot: 'cover drive', zones: ['extra cover', 'long-off'] }
-        ]
-      : [
-          { shot: 'punchy cover drive', zones: ['extra cover', 'deep cover'] },
-          { shot: 'square cut', zones: ['backward point', 'third man'] },
-          { shot: 'whipped flick', zones: ['deep square leg', 'mid-wicket'] },
-          { shot: 'on-drive', zones: ['mid-on', 'long-on'] }
-        ];
-    return { length, line, ...pickShotZone(fourPairs, seed) };
-  }
-  if (ball.runs === 0) {
-    const dotPairs = [
-      { shot: 'solid forward defence', zones: ['mid-off', 'cover'] },
-      { shot: 'watchful block', zones: ['the bowler', 'mid-on'] },
-      { shot: 'compact push', zones: ['cover', 'point'] }
-    ];
-    return { length, line, ...pickShotZone(dotPairs, seed) };
-  }
-  const rotatePairs = [
-    { shot: 'wristy flick', zones: ['deep square leg', 'fine leg', 'mid-wicket'] },
-    { shot: 'soft push', zones: ['mid-on', 'long-on', 'mid-off'] },
-    { shot: 'guided steer', zones: ['third man', 'backward point'] },
-    { shot: 'gentle dab', zones: ['deep cover', 'backward point'] }
-  ];
-  return { length, line, ...pickShotZone(rotatePairs, seed) };
+function cleanBallCommentary(text) {
+  const line = String(text || '')
+    .replace(/\*\*|__/g, '')
+    .replace(/[\u2013\u2014]/g, ',')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+,/g, ',')
+    .trim();
+  const sentence = line.match(/^.*?[.!?](?=\s|$)/)?.[0] || '';
+  if (!sentence || sentence.length < 12 || COMMENTARY_BANNED_WORDS.test(sentence) || COMMENTARY_BANNED_PATTERNS.test(sentence)) return '';
+  return capitalize(sentence);
 }
 
 export async function generateBallCommentary(ball) {
-  const ctx = describeDelivery(ball);
   const ballFact = {
+    innings: ball.innings,
+    over: ball.over,
+    ballInOver: ball.ballInOver,
     batsman: ball.batsman,
     bowler: ball.bowler,
     runs: ball.runs,
     extras: ball.extras,
     extraType: ball.extraType,
+    isLegal: ball.isLegal,
     isWicket: ball.isWicket,
-    wicketType: ball.wicketType,
-    length: ctx.length,
-    line: ctx.line,
-    shot: ctx.shot,
-    zone: ctx.zone
+    wicketType: ball.wicketType
   };
 
-  if (canCallCommentaryLLM(ball)) {
-    const llmText = await callLLM(
-      'You are an energetic live cricket commentator (like Cricbuzz/radio). Write exactly 2 vivid, dramatic sentences (30-50 words total) describing the delivery length/line, shot, and fielding zone from the JSON. Never invent match totals, overs, scores, or weather.',
-      JSON.stringify(ballFact),
-      { maxTokens: 220, timeoutMs: 4000, task: 'commentary', temperature: 0.65 }
-    );
-    if (llmText) {
-      const cleaned = capitalize(llmText.replace(/\s+/g, ' ').replace(/\*\*|__/g, '').trim());
-      if (cleaned.length >= 25 && /[.!?]$/.test(cleaned)) {
-        return cleaned;
-      }
-    }
+  const llmText = await callLLM(
+    'Write original commentary as a sharp, calm cricket commentator for someone following the match for the first time. Return exactly one short sentence on one line, under 24 words. Lead with what happened and its immediate meaning. Use plain everyday words, explain a cricket term briefly only when useful and supported by these facts. Use only facts explicitly present in the JSON. Do not infer a shot, field position, delivery line, length, momentum, match score, or time left. Keep all names and numbers exact. Never use an em dash or en dash, banned words such as "pivotal", "crucial", "robust", "leverage", "game-changer", or filler openings such as "Moreover", "Overall", or "In summary". Avoid hype, contrast formulas, and wrap-up lines.',
+    JSON.stringify(ballFact),
+    { maxTokens: 90, timeoutMs: 4000, task: 'commentary', temperature: 0.55 }
+  );
+  if (llmText) {
+    const cleaned = cleanBallCommentary(llmText);
+    if (cleaned) return cleaned;
   }
 
-  const seed = Number(ball.seq || 0);
+  const batsman = ball.batsman || 'The batter';
+  const bowler = ball.bowler || 'The bowler';
+  const runs = Number(ball.runs || 0);
+  const extras = Number(ball.extras || 0);
   if (ball.isWicket) {
-    const wType = ball.wicketType || 'wicket';
-    if (wType === 'lbw' || wType === 'bowled') {
-      return capitalize(pick([
-        `Huge breakthrough! ${ball.bowler} bowls a ${ctx.length} ball ${ctx.line} and beats ${ball.batsman} — given ${wType}!`,
-        `Timber and drama! ${ball.batsman} is trapped ${wType} by ${ball.bowler}'s sharp ${ctx.length} delivery ${ctx.line}.`
-      ], seed));
-    }
-    if (wType === 'run out') {
-      return capitalize(pick([
-        `Chaos between the wickets! ${ball.batsman} is run out near ${ctx.zone} off ${ball.bowler}'s ${ctx.length} ball.`,
-        `Direct hit at ${ctx.zone}! ${ball.batsman} has to depart run out as the crowd erupts.`
-      ], seed));
-    }
-    return capitalize(pick([
-      `Drama out in the middle! ${ball.bowler} bowls it ${ctx.length} ${ctx.line}, and ${ball.batsman} is caught trying ${withArticle(ctx.shot)} toward ${ctx.zone}.`,
-      `Huge breakthrough! ${ctx.length} delivery ${ctx.line} from ${ball.bowler} — ${ball.batsman} holes out to ${ctx.zone} off ${withArticle(ctx.shot)}!`
-    ], seed));
+    const dismissal = ball.wicketType ? ` ${ball.wicketType}` : '';
+    return `${batsman} is out${dismissal} off ${bowler}'s delivery.`;
   }
   if (ball.extraType === 'wide') {
-    return capitalize(pick([
-      `Drifting away ${ctx.line} from ${ball.bowler} and the umpire stretches both arms. ${ball.extras} extra run gifted on the wide.`,
-      `Strays too wide from ${ball.bowler}, well out of ${ball.batsman}'s reach. Called wide and ${ball.extras} extra run added to the tally.`
-    ], seed));
+    return `Wide from ${bowler}; ${extras} extra run${extras === 1 ? '' : 's'} added.`;
   }
   if (ball.extraType === 'noball') {
-    return capitalize(pick([
-      `Overstepped! ${ball.bowler} sends down a no-ball ${ctx.length} ${ctx.line}, and ${ball.batsman} puts it through ${ctx.zone} for ${ball.runs} plus the extra.`,
-      `Sirens go off — no-ball from ${ball.bowler}! ${ball.batsman} meets it with ${withArticle(ctx.shot)} into ${ctx.zone} for ${ball.runs} run${ball.runs === 1 ? '' : 's'} off the bat.`
-    ], seed));
+    return `No-ball from ${bowler}; ${batsman} scores ${runs} off the bat, with ${extras} extra run${extras === 1 ? '' : 's'}.`;
   }
-  if (ball.runs === 6) {
-    return capitalize(pick([
-      `Launched into orbit! ${ctx.length} ${ctx.line} from ${ball.bowler} and ${ball.batsman} hammers a huge ${ctx.shot} sailing over ${ctx.zone} for SIX!`,
-      `What a sound off the bat! ${ball.batsman} reads the ${ctx.length} ball early and deposits a towering ${ctx.shot} straight over ${ctx.zone} — MAXIMUM!`,
-      `Stand and deliver! ${ball.bowler} misses the mark ${ctx.line}, and ${ball.batsman} launches it cleanly over ${ctx.zone} into the stands for SIX!`
-    ], seed));
+  if (runs === 6) {
+    return `${batsman} scores six off ${bowler}'s delivery.`;
   }
-  if (ball.runs === 4) {
-    return capitalize(pick([
-      `Cracked away in style! ${ball.bowler} offers a ${ctx.length} ball ${ctx.line} and ${ball.batsman} drills ${withArticle(ctx.shot)} racing past ${ctx.zone} for FOUR.`,
-      `Pure timing from ${ball.batsman}! Meets the ${ctx.length} delivery ${ctx.line} and threads ${withArticle(ctx.shot)} all the way through ${ctx.zone} for a boundary.`,
-      `Too easy for ${ball.batsman} right now! Punishes ${ball.bowler}'s ${ctx.length} ball with a fierce ${ctx.shot} beating the dive at ${ctx.zone} — FOUR!`
-    ], seed));
+  if (runs === 4) {
+    return `${batsman} scores four off ${bowler}'s delivery.`;
   }
-  if (ball.runs === 0) {
-    return capitalize(pick([
-      `Tight stuff from ${ball.bowler}, hitting a ${ctx.length} spot ${ctx.line}. ${ball.batsman} leans in with ${withArticle(ctx.shot)} toward ${ctx.zone} — no run.`,
-      `${ball.bowler} keeps the pressure on with a ${ctx.length} delivery ${ctx.line}. Met solidly by ${ball.batsman}, straight to the fielder at ${ctx.zone}.`,
-      `Disciplined bowling! ${ctx.length} ${ctx.line} from ${ball.bowler}, and ${ball.batsman} can only offer ${withArticle(ctx.shot)} toward ${ctx.zone} for a dot.`
-    ], seed));
+  if (runs === 0) {
+    return `${batsman} scores no runs from ${bowler}'s delivery.`;
   }
-  return capitalize(pick([
-    `${ctx.length} ${ctx.line} from ${ball.bowler}. ${ball.batsman} uses ${withArticle(ctx.shot)} into the gap at ${ctx.zone} to pick up ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`,
-    `Smart batting from ${ball.batsman}! Waits on the ${ctx.length} delivery ${ctx.line} and steers it smoothly toward ${ctx.zone} for ${ball.runs}.`,
-    `${ball.bowler} bowls ${ctx.length} ${ctx.line}, and ${ball.batsman} rotates strike comfortably with ${withArticle(ctx.shot)} out to ${ctx.zone} for ${ball.runs}.`
-  ], seed));
+  return `${batsman} scores ${runs} run${runs === 1 ? '' : 's'} off ${bowler}'s delivery.`;
 }
 
 export async function moderateChatMessage(text) {

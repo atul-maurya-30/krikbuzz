@@ -15,7 +15,7 @@ On desktop, `Commentary`, `Scorecard`, and `News` sit in the sticky emerald head
 
 Light mode is the default. Fans can switch to dark mode from the header; the choice is saved under `kb_theme` and restored before the first paint. Surface, border, and text colors transition over 250 ms, with reduced-motion preferences honored.
 
-- Commentary shows the latest 40 deliveries with non-blocking 2-sentence broadcast commentary, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
+- Commentary shows the latest 40 deliveries with non-blocking, one-sentence AI commentary requested for every ball, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
 - Scorecard builds full batting cards, dismissal status, extras, totals, and bowling figures directly from the match ball stream, followed by both teams' Playing XI squads (India and Australia).
 - Predictions lets signed-in fans pick `0-5`, `6-10`, or `11+` runs for the next over. An over locks as soon as any ball in it exists, duplicate picks return `409`, and completed overs auto-score (`10` exact, `3` adjacent, `0` opposite).
 - Fan Chat broadcasts messages in real time with a 5-message per 10-second sliding rate limit (`429`) and local plus LLM abuse moderation (`422`).
@@ -30,7 +30,7 @@ Boundaries (`4` and `6`) and wickets trigger a compact inline CSS and SVG animat
 
 The backend uses Node.js (ESM), Express `4.21.2`, `ws` `8.18.0`, `bcryptjs` `2.4.3`, `jsonwebtoken` `9.0.2`, `cors` `2.8.5`, `dotenv` `16.4.7`, `mongodb` `7.10.1`, and `redis` `4.7.0`. The frontend uses React `19.0.0`, `react-dom` `19.0.0`, `lucide-react` `0.468.0`, and plain CSS with a strict `kb-` prefix enforced by `scripts/lint-css.js`. Vite `6.4.6` builds `client/dist`, which Express serves statically in production. Production data lives in MongoDB Atlas (`MONGODB_URI`, M0 stays active past 31 Jan). When `MONGODB_URI` is empty or holds a placeholder, `server/db.js` lazily imports `node:sqlite` as a zero-config local fallback.
 
-AI calls go to Groq using dedicated per-task model pools (`qwen/qwen3.8-27b` for Ask, `openai/gpt-oss-20b` for key-event commentary, `openai/gpt-oss-safeguard-20b` for moderation, and `openai/gpt-oss-120b` for innings summaries) with failover to Gemini (`gemini-3.5-flash-lite`) and grounded deterministic fallbacks. HTTP `429` responses honor `retry-after` or exhausted daily request headers with a 10 to 60 minute cooldown instead of retrying every 15 seconds.
+AI calls go to Groq using dedicated per-task model pools (`qwen/qwen3.8-27b` for Ask, `openai/gpt-oss-20b` for every-ball commentary, `openai/gpt-oss-safeguard-20b` for moderation, and `openai/gpt-oss-120b` for innings summaries) with failover to Gemini (`gemini-3.5-flash-lite`) and grounded deterministic fallbacks. Commentary attempts one Groq request per delivery, with Gemini called only when Groq fails or is cooling down; provider quotas are controlled by the configured accounts. HTTP `429` responses honor `retry-after` or exhausted daily request headers rather than repeatedly retrying a limited provider.
 
 ## API and WebSocket contract
 
@@ -95,7 +95,7 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 - M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 17 ms max spread; mid-replay race and multi-batch pagination implemented).
 - M4 Predictions and leaderboard is complete and verified end-to-end against both isolated SQLite tests and MongoDB Atlas (`201`, `409` duplicate/locked, automatic `10`/`3`/`0` scoring, live leaderboard push).
 - M5 Fan chat is complete and tested locally (`400` validation before rate limiter, `422` moderation, `429` 5-per-10s limit, `404` for unknown match).
-- M6a Ball Commentary is **partial** against the exact problem statement: every delivery receives commentary, but the LLM is called only for fours, sixes, wickets, and no-balls (up to 40 calls/day); routine deliveries use deterministic templates, and LLM output is two sentences instead of one. This budget-conscious behavior does not meet the strict “AI commentary for every ball” wording. The event-only mode and daily cap are hardcoded as `commentaryLlmMode` and `commentaryDailyCap` in `server/config.js`.
+- M6a Ball Commentary now attempts one AI request for every delivery, sends only stored ball fields to the model, and asks for one sentence. Groq is primary and Gemini is fallback on provider failure or cooldown; deterministic ball-only commentary remains the last fallback if both providers are unavailable. Local tests verify 45 consecutive per-ball requests and Groq-to-Gemini failover. Live provider quota and response behavior still need verification on Render; request limits depend on the configured Groq and Gemini accounts.
 - M6b Ask the Match is implemented with stored scoreboard context, anti-hallucination rules, explicit refusals, and deterministic fallback answers. Contract tests cover the route locally; live provider responses on Render have not been separately verified.
 - M7 Responsive UI and loading/empty/error states, ARIA labels, keyboard interactions, reduced-motion handling, and 44 px header action targets are implemented in code. Final visual checks across real mobile browsers and assistive technology remain recommended.
 - Optional real-match cache and scorecard UI are implemented behind separate `/api/live/*` routes. Provider behavior and production Redis configuration still need end-to-end verification; this data does not replace `demo`.
@@ -118,7 +118,7 @@ Verified live run on 22 Dec 2026 against `wss://krikbuzz-by-dev-atul.onrender.co
 
 Krikbuzz Live is a mobile-first real-time cricket centre with a looping scoreboard, full scorecard, commentary, predictions, leaderboard, moderated chat, grounded Ask the Match, cricket news, and light/dark themes.
 Built with Node.js, Express, ws, React 19, MongoDB Atlas (node:sqlite local fallback), Redis Pub/Sub, Groq with Gemini failover, and an offline-capable PWA shell.
-Next, I would complete AI commentary for every ball within provider limits, verify production Redis and browser bonus flows, then scale replay and rate limiting for higher concurrency.
+Next, I would verify per-ball AI commentary and provider failover on the live link, verify production Redis and browser bonus flows, then scale replay and rate limiting for higher concurrency.
 
 ## Author
 
