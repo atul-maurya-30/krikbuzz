@@ -4,13 +4,13 @@
 
 ```mermaid
 flowchart TB
-    Client["Mobile-First React PWA\n(kb-* CSS + sw.js + localStorage)"]
+    Client["Mobile-First React PWA\n(theme tokens + sw.js + localStorage)"]
     API["Express REST API (/api/*)"]
     WS["WebSocket Hub (/ws?matchId&since)\nTwo-Phase Replay + 30s Heartbeat"]
     SIM["Ball Simulator (demo: 2.4-2.95s / 20 overs)\nAtomic last_seq + current_cycle + Redis lease"]
     DB[("MongoDB Atlas (prod)\nSQLite node:sqlite (localhost)")]
     REDIS[("Redis Pub/Sub (G1)\nkrikbuzz:broadcast")]
-    RSS["Official RSS Feeds\n(BBC Sport -> ESPNcricinfo, 15m cache)"]
+    RSS["Public RSS Feeds\n(News + live-score fallback, 15m cache)"]
     LIVE["Background cricket data poller\n(adaptive daily quota + completed scorecards)"]
     BBD["Cricket data API"]
     LLM["AI Layer (Groq task pools -> Gemini 3.5 Flash-Lite)\nTimeouts + <think> Strip + Grounded Fallbacks"]
@@ -29,6 +29,12 @@ flowchart TB
     SIM -.->|Fire-and-forget Commentary| LLM
 ```
 
+## Client UI and Theme
+- The head script restores `kb_theme` before the first paint and defaults to light mode. React persists later choices on the root `data-kb-theme` attribute.
+- Semantic CSS tokens switch surfaces, borders, and text across themes with a 250 ms transition; reduced-motion preferences shorten the transition.
+- Desktop uses a fixed header, a conditional sticky World Live strip, and an independently sticky Fan Chat/Leaderboard card. Mobile uses bottom navigation and a current-over delivery timeline; desktop keeps the Last 10 timeline.
+- News is an additional feature backed by public cricket RSS feeds. It is separate from the required always-live `demo` simulator.
+
 ## Data Model
 - **`users`**: `id`, `email` (unique), `name`, `password_hash`, `role` (`fan` | `admin`).
 - **`matches`**: `id` (`demo`), `title`, `team_a`, `team_b`, `overs_per_innings`, `status`, `current_cycle`, `last_seq`.
@@ -46,8 +52,8 @@ The `demo` scoreboard follows its stored ball sequence using ICC-scaled `2.4–2
 ### 1. How a Reconnecting Fan Gets Missed Balls Without Gaps or Duplicates
 When a client connects to `/ws?matchId=demo&since=N`, `server/wsHub.js` registers it with `replayDone = false`, `lastSentSeq = N`, and `pending = []`. Any live ball arriving while `getBallsSince(matchId, N)` executes is buffered into `pending`. Once the DB replay finishes streaming `seq > N` in ascending order (paginating up to `5` batches when `since > 0` fills `MAX_REPLAY_BALLS=300`), `pending` is flushed while dropping any `seq <= lastSentSeq`, and `replayDone` flips to `true`. In addition, `demo` match loops bump `current_cycle` without resetting `last_seq`, so `seq` **never regresses**.
 
-### 2. How We Stop the AI From Inventing Stats (and Stay Within Free-Tier Quotas)
-- **Ball Commentary (M6a)**: Runs asynchronously *after* the WS ball emit using only that single ball's fields (never match totals or unprovided history). A deterministic `describeDelivery(ball)` helper supplies simulated delivery flavor (`length`, `line`, `shot`, `zone`) keyed by `ball.seq` for vivid 2-sentence broadcast commentary; **Ask the Match** never reads those flavor fields. Defaults to `COMMENTARY_LLM_MODE=events` (`COMMENTARY_DAILY_CAP=40`) on `openai/gpt-oss-20b` with rotated grounded fallbacks so `2.4–2.95s` ticks don't exhaust Groq's `100 RPD` pools.
+### 2. How We Ground AI Responses and Bound Provider Use
+- **Ball Commentary (M6a, partial)**: Runs asynchronously *after* the WS ball emit. The LLM is called only for fours, sixes, wickets, and no-balls, with a hardcoded daily cap of 40 calls; routine deliveries use deterministic ball-only templates. The LLM prompt requests two sentences, so the current behavior does not strictly meet the requirement for one line of AI commentary for every ball. A deterministic `describeDelivery(ball)` helper supplies simulated delivery flavor (`length`, `line`, `shot`, `zone`) keyed by `ball.seq`; **Ask the Match** never reads those flavor fields.
 - **Ask the Match (M6b) & Moderation (M5)**: `server/ai.js` computes exact stats from stored DB balls (`computeScoreboard`), routes `ask` → `qwen/qwen3.8-27b`, `moderation` → `openai/gpt-oss-safeguard-20b`, `summary` → `openai/gpt-oss-120b` (failing over to Gemini `gemini-3.5-flash-lite`), enforces strict anti-hallucination and prompt-injection rules, strips closed and unclosed `<think>` blocks, honors HTTP `429` `retry-after` / exhausted-pool cooldown headers (`10m–60m`), and refuses questions outside the recorded data.
 
 ### 3. Bounded Storage & 41-Day Uptime (21 Dec → 31 Jan)
@@ -56,4 +62,4 @@ When a client connects to `/ws?matchId=demo&since=N`, `server/wsHub.js` register
 ### 4. What Breaks First at 100,000 Concurrent Fans (and How to Scale)
 1. **Single-Process WebSocket Event Loop**: Serializing and pushing 100k JSON frames from one Node.js loop saturates CPU/memory. **Fix**: Horizontally shard WS connections across stateless gateway nodes behind a load balancer, synced via **Redis Pub/Sub** (verified across 2 local instances in `wsHub.js`) or NATS/Kafka.
 2. **Reconnect Storm on MongoDB**: 100k simultaneous reconnects querying `balls` (`seq > ?`) will saturate DB connections. **Fix**: Cache recent balls in a **Redis Sorted Set** (`ZRANGEBYSCORE` by `seq`) so reconnect replays hit RAM.
-3. **In-Memory Chat Rate Limiter & Synchronous Over Scoring**: Swap `server/rateLimit.js` to a Redis sliding-window Lua script across instances, and offload over-end prediction scoring to a background queue (BullMQ) with batched SQL updates.
+3. **In-Memory Chat Rate Limiter & Synchronous Over Scoring**: Swap `server/rateLimit.js` to a Redis sliding-window Lua script across instances, and offload over-end prediction scoring to a background queue (BullMQ) with batched database writes.

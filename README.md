@@ -11,7 +11,9 @@ The server runs a continuous ball simulator for match `demo` (20 overs per innin
 
 Ball pacing uses ICC-scaled variable timing between `2400` and `2950` ms (`realisticPace: false` by default in `server/config.js`), meeting the problem statement's ≤3 second simulator cadence while still giving boundaries, wickets, and over breaks slightly longer pauses than routine deliveries.
 
-On desktop, `Commentary`, `Scorecard`, and `News` sit in the sticky emerald header while `Predictions`, `Fan Chat`, and `Leaderboard` stay in the right rail; on mobile, a fixed bottom bar switches between `Live`, `Predict`, `Chat`, and `News`. A floating `Ask the Match` button opens the full-screen Q&A drawer from anywhere.
+On desktop, `Commentary`, `Scorecard`, and `News` sit in the sticky emerald header. The Fan Chat/Leaderboard card sticks independently in the right rail while the page scrolls. The `World Live` strip appears only when live matches are available and sticks below the header on desktop. On mobile, a fixed bottom bar switches between `Live`, `Predict`, `Chat`, and `News`; the score timeline shows the current over, while desktop shows the last 10 deliveries.
+
+Light mode is the default. Fans can switch to dark mode from the header; the choice is saved under `kb_theme` and restored before the first paint. Surface, border, and text colors transition over 250 ms, with reduced-motion preferences honored.
 
 - Commentary shows the latest 40 deliveries with non-blocking 2-sentence broadcast commentary, a 3-bullet innings summary when an innings ends (retaining the previous match summary across resets until the next innings completes), and a Recent Matches list of the last 5 completed matches from stored summaries.
 - Scorecard builds full batting cards, dismissal status, extras, totals, and bowling figures directly from the match ball stream, followed by both teams' Playing XI squads (India and Australia).
@@ -20,7 +22,7 @@ On desktop, `Commentary`, `Scorecard`, and `News` sit in the sticky emerald head
 - Ask the Match answers questions using only the database-computed scoreboard JSON (`POST /api/matches/:id/ask`), refuses questions the recorded data cannot answer, strips any `<think>` blocks, and supports browser voice input through the Web Speech API.
 - Leaderboard displays all-time rankings (`Rank`, `Fan`, `Exact Hits`, `Points`), updated over WebSocket after each scored over.
 - News displays real cricket headlines fetched legally from official public RSS feeds (`GET /api/news`, BBC Sport Cricket primary with ESPNcricinfo failover, cached 15 minutes).
-- World Live displays cached real cricket match scores and completed innings scorecards from the configured data API without exposing a provider key in the browser. The required demo scoreboard remains on its own sequenced simulator stream.
+- World Live displays cached real cricket match scores and completed innings scorecards from the configured data API without exposing a provider key in the browser. Its strip is hidden when no live match is available. The required demo scoreboard remains on its own sequenced simulator stream.
 
 Boundaries (`4` and `6`) and wickets trigger a compact inline CSS and SVG animation inside the scoreboard header (skipped on initial page replay and disabled under `prefers-reduced-motion`).
 
@@ -72,7 +74,7 @@ On Render, the Build Command must be `npm install && npm --prefix client install
 
 In the auth modal, Continue as Guest signs into the `fan` account. Admin login stays strictly behind the normal email and password form.
 
-## Environment variables (`.env.example`)
+## Environment variables ([`.env.example`](.env.example))
 
 Only secrets and deployment flags live in `.env`. Match length (`20` overs), variable pacing (`2400` to `2950` ms), cycle retention (`10`), replay batch size (`300`), and AI model pools/quotas are hardcoded in `server/config.js` so stale host env vars cannot override them.
 
@@ -93,10 +95,11 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 - M3 Realtime and replay is complete and verified on the live Render URL (50 of 50 WebSocket clients received the next live ball with a 17 ms max spread; mid-replay race and multi-batch pagination implemented).
 - M4 Predictions and leaderboard is complete and verified end-to-end against both isolated SQLite tests and MongoDB Atlas (`201`, `409` duplicate/locked, automatic `10`/`3`/`0` scoring, live leaderboard push).
 - M5 Fan chat is complete and tested locally (`400` validation before rate limiter, `422` moderation, `429` 5-per-10s limit, `404` for unknown match).
-- M6 AI features is complete with one quota caveat. Commentary defaults to `COMMENTARY_LLM_MODE=events` (calling Groq on fours, sixes, wickets, and no-balls up to 40/day, and deterministic ball-only templates on routine balls) so Groq's 100 requests-per-day free pools stay available for Ask and Moderation.
-- M7 Product quality is complete in code (`kb-` CSS, loading/empty/error states, ARIA labels, 44 px touch targets, `prefers-reduced-motion`, Escape-dismissible auth modal).
+- M6a Ball Commentary is **partial** against the exact problem statement: every delivery receives commentary, but the LLM is called only for fours, sixes, wickets, and no-balls (up to 40 calls/day); routine deliveries use deterministic templates, and LLM output is two sentences instead of one. This budget-conscious behavior does not meet the strict “AI commentary for every ball” wording. The event-only mode and daily cap are hardcoded as `commentaryLlmMode` and `commentaryDailyCap` in `server/config.js`.
+- M6b Ask the Match is implemented with stored scoreboard context, anti-hallucination rules, explicit refusals, and deterministic fallback answers. Contract tests cover the route locally; live provider responses on Render have not been separately verified.
+- M7 Responsive UI and loading/empty/error states, ARIA labels, keyboard interactions, reduced-motion handling, and 44 px header action targets are implemented in code. Final visual checks across real mobile browsers and assistive technology remain recommended.
 - Optional real-match cache and scorecard UI are implemented behind separate `/api/live/*` routes. Provider behavior and production Redis configuration still need end-to-end verification; this data does not replace `demo`.
-- G1 Redis Pub/Sub is verified across 2 local server instances sharing `REDIS_URL` (`PORT=3090` with `ENABLE_SIMULATOR=true`, `PORT=3091` with `ENABLE_SIMULATOR=false`; a WebSocket client connected only to `:3091` received live ball `seq: 3025` from `:3090` through `krikbuzz:broadcast`).
+- G1 Redis Pub/Sub is verified across 2 local server instances sharing `REDIS_URL` (`PORT=3090` with `ENABLE_SIMULATOR=true`, `PORT=3091` with `ENABLE_SIMULATOR=false`; a WebSocket client connected only to `:3091` received live ball `seq: 3025` from `:3090` through `krikbuzz:broadcast`). Production multi-instance behavior remains unverified.
 - G2 AI innings summary generates 3 concise bullets asynchronously on innings end using `openai/gpt-oss-120b` with a deterministic fallback.
 - Bonus features are implemented in code: offline PWA scorecard caching via `client/public/sw.js` (public `GET /api/matches` plus `kb_offline_demo` and icons), foreground Service Worker wicket notifications (requires an open tab, not background VAPID push), and Voice Ask via the Web Speech API. Real browser verification of offline reload, notifications, and voice input on the live URL is still recommended before final submission.
 
@@ -113,9 +116,9 @@ Verified live run on 22 Dec 2026 against `wss://krikbuzz-by-dev-atul.onrender.co
 
 ## 3-line submission summary
 
-Krikbuzz Live is a mobile-first real-time cricket match centre with live scoreboard, full scorecard, ball-by-ball commentary, over predictions, leaderboard, moderated fan chat, and grounded Ask the Match Q&A.
-Built with Node.js, Express, ws, React 19, MongoDB Atlas (node:sqlite local fallback), optional Redis Pub/Sub, Groq task pools with Gemini failover, and a PWA service worker.
-Next, I would add a Redis Sorted Set replay cache, Redis sliding-window rate limiting, background VAPID wicket push, and multi-instance load testing for 100k concurrent fans.
+Krikbuzz Live is a mobile-first real-time cricket centre with a looping scoreboard, full scorecard, commentary, predictions, leaderboard, moderated chat, grounded Ask the Match, cricket news, and light/dark themes.
+Built with Node.js, Express, ws, React 19, MongoDB Atlas (node:sqlite local fallback), Redis Pub/Sub, Groq with Gemini failover, and an offline-capable PWA shell.
+Next, I would complete AI commentary for every ball within provider limits, verify production Redis and browser bonus flows, then scale replay and rate limiting for higher concurrency.
 
 ## Author
 
