@@ -105,7 +105,7 @@ Only secrets and deployment flags live in `.env`. Match length (`20` overs), var
 ```bash
 npm run lint:css      # Checks kb- / --kb- / kb- keyframe prefixes
 npm run build         # Builds client/dist
-npm test              # Runs unit, replay-race, and contract tests (21/21 passing)
+npm test              # Runs unit, replay-race, and contract tests (22/22 passing)
 node tests/load.ws.js wss://krikbuzz-by-dev-atul.onrender.com
 ```
 
